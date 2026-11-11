@@ -33,6 +33,6 @@ async def route_query(query: str, history: list[dict] | None = None) -> dict:
     return await ask_json(f"""Classify the user's newest query.
 - "direct": chit-chat or general knowledge, no documents needed
 - "sql": asks about document metadata (counts, names, upload dates, sizes)
-- "vector": asks about the content of uploaded documents
+- "vector": asks about the content of uploaded documents or photos, including what a picture shows (its scene, place, objects or people)
 {context}Query: "{query}"
 Return {{"route":"direct|sql|vector","reason":"<one sentence>"}}""")

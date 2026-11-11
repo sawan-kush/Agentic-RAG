@@ -1,8 +1,9 @@
 "use client";
-import { useEffect, useRef } from "react";
-import { FileText } from "lucide-react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { FileText, Loader2, Square, Volume2 } from "lucide-react";
 import { motion } from "framer-motion";
 import type { Msg } from "./chat-types";
+import { speak, speechState, stopSpeaking, subscribe, type SpeechState } from "@/lib/speech";
 import { AgentStatus, VerificationBadge } from "./agent-status";
 import { LogoMark } from "./logo";
 
@@ -15,7 +16,30 @@ function SourceButton({ name, onClick }: { name: string; onClick: () => void }) 
   );
 }
 
-function MessageBubble({ m, last, busy, onOpenSource }: { m: Msg; last: boolean; busy: boolean; onOpenSource: (docId: string) => void }) {
+// Reads the answer aloud (Gemini text-to-speech). Only one answer plays at a time; pressing it again stops it.
+function ListenButton({ id, text }: { id: string; text: string }) {
+  const state = useSyncExternalStore(subscribe, () => speechState(id), () => "idle" as SpeechState);
+  const [err, setErr] = useState("");
+  async function toggle() {
+    if (state !== "idle") return stopSpeaking();
+    setErr("");
+    const problem = await speak(id, text);
+    if (problem) setErr(problem);
+  }
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2">
+      <button onClick={toggle} aria-label={state === "idle" ? "Listen to this answer" : "Stop listening"}
+        title={state === "idle" ? "Read this answer aloud" : "Stop"}
+        className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-xs text-[var(--muted)] transition-colors hover:bg-[var(--hover-2)] hover:text-[var(--ink)]">
+        {state === "loading" ? <Loader2 size={14} className="animate-spin" /> : state === "playing" ? <Square size={12} fill="currentColor" /> : <Volume2 size={14} />}
+        {state === "loading" ? "Preparing audio…" : state === "playing" ? "Stop" : "Listen"}
+      </button>
+      {err && <span role="alert" className="text-xs text-red-700">{err}</span>}
+    </div>
+  );
+}
+
+function MessageBubble({ id, m, last, busy, onOpenSource }: { id: string; m: Msg; last: boolean; busy: boolean; onOpenSource: (docId: string) => void }) {
   if (m.role === "user") {
     return (
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.15 }} className="flex justify-end">
@@ -45,6 +69,7 @@ function MessageBubble({ m, last, busy, onOpenSource }: { m: Msg; last: boolean;
             {m.sources.map((s) => <SourceButton key={s.docId} name={s.fileName} onClick={() => onOpenSource(s.docId)} />)}
           </div>
         ) : null}
+        {!working && m.text ? <ListenButton id={id} text={m.text} /> : null}
       </div>
     </motion.div>
   );
@@ -58,7 +83,7 @@ export default function MessageList({ msgs, busy, visible, onOpenSource }: { msg
   return (
     <div className="scroll-thin min-h-0 flex-1 overflow-y-auto" aria-live="polite">
       <div className="mx-auto w-full max-w-3xl space-y-9 px-4 py-8 sm:px-6">
-        {msgs.map((m, i) => <MessageBubble key={i} m={m} last={i === msgs.length - 1} busy={busy} onOpenSource={onOpenSource} />)}
+        {msgs.map((m, i) => <MessageBubble key={i} id={`msg-${i}`} m={m} last={i === msgs.length - 1} busy={busy} onOpenSource={onOpenSource} />)}
         <div ref={endRef} />
       </div>
     </div>

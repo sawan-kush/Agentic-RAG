@@ -5,9 +5,10 @@ python-dotenv
 pypdf
 supabase
 pinecone
-google-genai
+google-genai>=2.25.0,<3
 groq
 llama-index-core
 llama-index-embeddings-google-genai
 llama-index-vector-stores-pinecone
 redis>=5.0.1
+python-docx

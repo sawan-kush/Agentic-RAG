@@ -1,14 +1,14 @@
 import asyncio, json, os, uuid
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Depends, Header, HTTPException, UploadFile
+from fastapi import FastAPI, Depends, Header, HTTPException, UploadFile, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
 from app.config import supabase
 from app.pipeline import run_pipeline
 from app.ingestion import ingest, delete_document, MAX_BYTES
 from app import conversations as convs
-from app import cache
+from app import cache, multimodal, voice
 
 
 @asynccontextmanager
@@ -20,14 +20,11 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(title="Agentic RAG API", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=[os.getenv("FRONTEND_URL", "http://localhost:3000")],
-                   allow_methods=["*"], allow_headers=["*"])
+                   allow_methods=["*"], allow_headers=["*"], expose_headers=["X-TTS-Shortened"])  # (browser JS may read this one)
 
 
-async def current_user(authorization: str = Header(None)) -> str:
-    """Verifies the Supabase JWT sent by the frontend and returns the user id."""
-    if not authorization or not authorization.startswith("Bearer "):
-        raise HTTPException(401, "Missing token")
-    token = authorization.removeprefix("Bearer ")
+async def user_from_token(token: str) -> str:
+    """Verifies a Supabase JWT and returns the user id (shared by the HTTP endpoints and the /voice WebSocket)."""
     cached = await cache.cached_user(token)  # a few seconds of memory saves a Supabase round trip per request
     if cached:
         return cached
@@ -38,6 +35,13 @@ async def current_user(authorization: str = Header(None)) -> str:
         raise HTTPException(401, "Invalid token")
     await cache.remember_user(token, user_id)  # only verified tokens get here
     return user_id
+
+
+async def current_user(authorization: str = Header(None)) -> str:
+    """Verifies the Supabase JWT sent by the frontend and returns the user id."""
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(401, "Missing token")
+    return await user_from_token(authorization.removeprefix("Bearer "))
 
 
 def valid_uuid(value: str) -> str:
@@ -103,6 +107,30 @@ async def chat(body: ChatIn, user_id: str = Depends(current_user)):
             cid = conv_id
         yield line({"type": "done", "sources": sources, "conversation_id": cid})
     return StreamingResponse(stream(), media_type="application/x-ndjson")
+
+
+@app.post("/stt")
+async def stt_route(file: UploadFile, user_id: str = Depends(current_user)):
+    """Speech to text: a recording or an uploaded audio file in, the transcript out (the chat box shows it)."""
+    data = await file.read(multimodal.MAX_AUDIO_BYTES + 1)  # enough to detect "too big"
+    return {"text": await multimodal.speech_to_text(file.filename or "audio", file.content_type, data)}
+
+
+class SpeakIn(BaseModel):
+    text: str = Field(min_length=1, max_length=20000)
+
+
+@app.post("/tts")
+async def tts_route(body: SpeakIn, user_id: str = Depends(current_user)):
+    """Text to speech: an answer in, WAV audio out (the "Listen" button)."""
+    audio, shortened = await multimodal.text_to_speech(user_id, body.text)
+    return Response(audio, media_type="audio/wav", headers={"X-TTS-Shortened": "1" if shortened else "0"})
+
+
+@app.websocket("/voice")
+async def voice_route(ws: WebSocket):
+    """Voice mode: live speech-to-speech through the Gemini Live API (see voice.py)."""
+    await voice.serve(ws, user_from_token, os.getenv("FRONTEND_URL", "http://localhost:3000"))
 
 
 @app.get("/conversations")

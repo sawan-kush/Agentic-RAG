@@ -1,18 +1,16 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, FileText, Loader2, Menu, Trash2, Upload, X } from "lucide-react";
+import { ArrowLeft, FileText, Image as ImageIcon, Loader2, Menu, Trash2, Upload, X } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { supabase } from "@/lib/supabase/client";
 import { api, errorText } from "@/lib/api";
+import { fileProblem, isImageFile, MAX_DOCS, MAX_MB, SUPPORTED_EXTENSIONS, SUPPORTED_LABEL } from "@/lib/files";
 
 // `content` is loaded only when you open a text document (it can be large), so it is optional here.
 type Doc = { id: string; file_name: string; created_at: string; chunk_count: number; mime: string; storage_path: string; content?: string };
 
-// These mirror the limits in backend/app/ingestion.py. The backend is the real check;
-// having them here just lets us show a friendly message without uploading first.
-const MAX_MB = 10, MAX_DOCS = 20, EXTENSIONS = [".pdf", ".txt", ".md"];
-
 const isPdf = (d: Doc) => d.mime === "application/pdf";
+const isImage = (d: Doc) => d.mime.startsWith("image/");
 const kind = (d: Doc) => (isPdf(d) ? "PDF" : (d.file_name.split(".").pop() ?? "").toUpperCase() || "TEXT");
 const chunks = (n: number) => `${n} chunk${n === 1 ? "" : "s"}`;
 const fmtDate = (s: string) => new Date(s).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
@@ -27,7 +25,9 @@ export default function KnowledgeBase({ open, onClose, initialDocId, onMenu }: {
   const [loading, setLoading] = useState(true);
   const [active, setActive] = useState<Doc | null>(null);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+  const [noPreview, setNoPreview] = useState(false);  // the browser can't display this image format (e.g. HEIC); it was still analyzed
   const [uploading, setUploading] = useState(false);
+  const [reading, setReading] = useState(false);  // true while Gemini reads the text out of an image (it takes a few seconds)
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState("");
   const [confirmId, setConfirmId] = useState<string | null>(null);   // which row is asking "Delete?"
@@ -47,10 +47,10 @@ export default function KnowledgeBase({ open, onClose, initialDocId, onMenu }: {
     if (d) { consumed.current = initialDocId; setActive(d); }
   }, [open, initialDocId, docs]);
 
-  // Signed URL for PDF preview (the bucket is private)
+  // Signed URL for the PDF / image preview (the bucket is private)
   useEffect(() => {
-    setPdfUrl(null);
-    if (active?.mime === "application/pdf")
+    setPdfUrl(null); setNoPreview(false);
+    if (active?.mime === "application/pdf" || active?.mime.startsWith("image/"))
       supabase.storage.from("documents").createSignedUrl(active.storage_path, 3600).then(({ data }) => setPdfUrl(data?.signedUrl ?? null));
   }, [active]);
 
@@ -63,16 +63,15 @@ export default function KnowledgeBase({ open, onClose, initialDocId, onMenu }: {
 
   async function upload(f: File) {
     setError("");
-    const ext = f.name.slice(f.name.lastIndexOf(".")).toLowerCase();
-    if (!EXTENSIONS.includes(ext)) return setError("Only PDF, TXT and MD files are supported.");
-    if (f.size > MAX_MB * 1024 * 1024) return setError(`That file is ${(f.size / 1048576).toFixed(1)} MB. The limit is ${MAX_MB} MB.`);
+    const problem = fileProblem(f);   // wrong type, empty or too big
+    if (problem) return setError(problem);
     if (docs.length >= MAX_DOCS) return setError(`You have reached the limit of ${MAX_DOCS} documents. Delete one to upload another.`);
 
-    setUploading(true);
+    setUploading(true); setReading(isImageFile(f.name));
     try {
       const fd = new FormData(); fd.append("file", f);
       const res = await api("/ingest", { method: "POST", body: fd });
-      if (!res.ok) setError(await errorText(res));   // e.g. scanned PDF, rate limit, limit reached
+      if (!res.ok) setError(await errorText(res));   // e.g. no readable text, rate limit, limit reached
     } catch {
       setError("Couldn't reach the server. Is the backend running?");
     } finally {
@@ -131,6 +130,23 @@ export default function KnowledgeBase({ open, onClose, initialDocId, onMenu }: {
                 ? (pdfUrl
                   ? <iframe src={pdfUrl} title={active.file_name} className="h-full w-full flex-1 rounded-xl border border-[var(--line)] bg-white" />
                   : <p className="m-auto flex items-center gap-2 text-sm text-[var(--muted)]"><Loader2 size={14} className="animate-spin" />Loading preview…</p>)
+                : isImage(active)
+                ? (
+                  <div className="scroll-thin mx-auto min-h-0 w-full max-w-3xl flex-1 space-y-5 overflow-y-auto">
+                    {noPreview
+                      ? <p className="rounded-xl border border-dashed border-[var(--line-strong)] px-4 py-6 text-center text-sm text-[var(--muted)]">Your browser can't show a preview of this image format, but it was analyzed and you can ask about it.</p>
+                      : pdfUrl
+                      // eslint-disable-next-line @next/next/no-img-element
+                      ? <img src={pdfUrl} alt={active.file_name} onError={() => setNoPreview(true)} className="mx-auto max-h-[50vh] w-auto max-w-full rounded-xl border border-[var(--line)] bg-white object-contain" />
+                      : <p className="flex items-center justify-center gap-2 py-10 text-sm text-[var(--muted)]"><Loader2 size={14} className="animate-spin" />Loading preview…</p>}
+                    <div className="rounded-xl border border-[var(--line)] bg-[var(--panel)] p-5 sm:p-8">
+                      <h2 className="mb-3 text-xs font-medium uppercase tracking-wide text-[var(--faint)]">What the AI sees in this image</h2>
+                      {active.content === undefined
+                        ? <p className="flex items-center gap-2 text-sm text-[var(--muted)]"><Loader2 size={14} className="animate-spin" />Loading…</p>
+                        : <pre className="whitespace-pre-wrap break-words font-sans text-sm leading-7 text-[var(--ink-2)]">{active.content}</pre>}
+                    </div>
+                  </div>
+                )
                 : (
                   <div className="scroll-thin mx-auto min-h-0 w-full max-w-3xl flex-1 overflow-y-auto rounded-xl border border-[var(--line)] bg-[var(--panel)] p-5 sm:p-8">
                     {active.content === undefined
@@ -142,7 +158,7 @@ export default function KnowledgeBase({ open, onClose, initialDocId, onMenu }: {
           ) : (
             <div className="scroll-thin min-h-0 flex-1 overflow-y-auto">
               <div className="mx-auto w-full max-w-3xl space-y-6 px-4 py-8 sm:px-6">
-                <p className="text-sm leading-relaxed text-[var(--muted)]">Files you add here are indexed so the assistant can search them and cite the source in its answers.</p>
+                <p className="text-sm leading-relaxed text-[var(--muted)]">Files you add here are indexed so the assistant can search them and cite the source in its answers. Photos are described by AI and scanned PDFs are read with text recognition (OCR), so you can ask about what they show.</p>
 
                 <label onDragOver={(e) => { e.preventDefault(); if (!uploading) setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={onDrop}
                   className={`flex cursor-pointer items-center gap-4 rounded-xl border border-dashed p-4 transition-colors focus-within:border-[var(--red-ring)] sm:p-5 ${dragging ? "border-[var(--red)] bg-[var(--red-soft)]" : "border-[var(--line-strong)] bg-[var(--panel)] hover:border-[var(--red-ring)] hover:bg-[var(--red-soft)]"} ${uploading ? "cursor-wait opacity-80" : ""}`}>
@@ -150,10 +166,10 @@ export default function KnowledgeBase({ open, onClose, initialDocId, onMenu }: {
                     {uploading ? <Loader2 size={20} className="animate-spin" /> : <Upload size={20} />}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-medium">{uploading ? "Indexing…" : dragging ? "Drop to upload" : "Drop a file here, or click to browse"}</span>
-                    <span className="mt-0.5 block text-xs text-[var(--muted)]">PDF, TXT or MD · up to {MAX_MB} MB each · {docs.length}/{MAX_DOCS} documents</span>
+                    <span className="block text-sm font-medium">{uploading ? (reading ? "Looking at your photo…" : "Indexing…") : dragging ? "Drop to upload" : "Drop a file here, or click to browse"}</span>
+                    <span className="mt-0.5 block text-xs text-[var(--muted)]">{SUPPORTED_LABEL} · up to {MAX_MB} MB each · {docs.length}/{MAX_DOCS} documents</span>
                   </span>
-                  <input type="file" accept=".pdf,.txt,.md" className="sr-only" disabled={uploading}
+                  <input type="file" accept={SUPPORTED_EXTENSIONS.join(",")} className="sr-only" disabled={uploading}
                     onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) upload(f); }} />
                 </label>
 
@@ -175,7 +191,7 @@ export default function KnowledgeBase({ open, onClose, initialDocId, onMenu }: {
                       <li key={d.id} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-[var(--hover)]">
                         {/* The row is NOT one big button, because a delete button can't live inside another button. */}
                         <button onClick={() => setActive(d)} className="focus-ring -m-1 flex min-w-0 flex-1 items-center gap-3 rounded-lg p-1 text-left">
-                          <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${isPdf(d) ? "bg-[var(--red-soft)] text-[var(--red)]" : "bg-[var(--hover-2)] text-[var(--muted)]"}`}><FileText size={16} /></span>
+                          <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${isPdf(d) ? "bg-[var(--red-soft)] text-[var(--red)]" : "bg-[var(--hover-2)] text-[var(--muted)]"}`}>{isImage(d) ? <ImageIcon size={16} /> : <FileText size={16} />}</span>
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-sm font-medium">{d.file_name}</span>
                             <span className="mt-0.5 block text-xs text-[var(--muted)]">{fmtDate(d.created_at)}<span className="sm:hidden"> · {chunks(d.chunk_count)}</span></span>

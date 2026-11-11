@@ -7,7 +7,7 @@ Event types (one JSON object per line):
   verified  {"grounded","unsupported"}   result of the verifier (only for document answers)
   done      {"sources"}                  always the last event
 """
-import asyncio, json, time
+import asyncio, json, re, time
 from app import cache
 from app.config import llm, supabase, MODEL_SALT
 from app.agents.router import route_query, format_history
@@ -44,11 +44,19 @@ async def safe_verify(answer: str, chunks) -> dict:
         return {"grounded": False, "unsupported": [], "failed": True}
 
 
+IMAGE_FILE = re.compile(r"\.(png|jpe?g|webp|heic|heif)$", re.I)
+PHOTO_NOTE = ("Some context items are AI descriptions of the user's uploaded photos and images, written from what the picture "
+              "shows. Treat them as the contents of the photo and answer questions about the photo from them (the scene, place, "
+              "landmarks, objects, how people look, any text). Never name a real person from how they look: describe them instead. "
+              "If a description doesn't say something, say you can't tell that from the photo.\n\n")
+
+
 def answer_prompt(query: str, chunks, hist_text: str) -> str:
     ctx = "\n\n".join(f"[{i}] ({c.file_name}) {c.text}" for i, c in enumerate(chunks))
     convo = f"Conversation so far (only to understand the question):\n{hist_text}\n\n" if hist_text else ""
+    photos = PHOTO_NOTE if any(IMAGE_FILE.search(c.file_name) for c in chunks) else ""  # only when an image is involved
     return (f"Answer ONLY from the context. If it is not there, say you could not find it.\n\n"
-            f"{convo}Context:\n{ctx}\n\nQuestion: {query}")
+            f"{photos}{convo}Context:\n{ctx}\n\nQuestion: {query}")
 
 
 SQL_ANSWER_TTL = 300  # answers about the document list can mention dates ("today"), so keep them short-lived
