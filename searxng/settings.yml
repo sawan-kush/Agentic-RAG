@@ -1,0 +1,12 @@
+# Optional self-hosted metasearch (SearXNG, open source, no keys). Started with:  docker compose --profile search up -d
+# Then set in .env:  WEB_SEARCH_PROVIDERS=searxng,ddgs   (SearXNG first, DuckDuckGo as the backup)
+use_default_settings: true
+server:
+  secret_key: "overridden-by-SEARXNG_SECRET-in-compose"
+  limiter: false          # it is only reachable from the backend container, never published
+  image_proxy: false
+search:
+  safe_search: 1
+  formats:
+    - html
+    - json                # the backend reads JSON

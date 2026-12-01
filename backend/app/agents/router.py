@@ -2,6 +2,7 @@
 import json, re
 from app import cache
 from app.config import llm, MODEL_SALT
+from app.tools import routing as tool_routing
 
 
 async def ask_json(prompt: str):
@@ -30,9 +31,19 @@ def format_history(history: list[dict] | None, max_chars: int = 400) -> str:
 async def route_query(query: str, history: list[dict] | None = None) -> dict:
     convo = format_history(history)
     context = f"Recent conversation (use it to understand follow-up questions):\n{convo}\n\n" if convo else ""
-    return await ask_json(f"""Classify the user's newest query.
+    tools = tool_routing.menu()  # None unless an optional tool (SQL / Python / web) is switched on in .env
+    if tools is None:  # exactly the original prompt, so Redis keys and behaviour are unchanged
+        return await ask_json(f"""Classify the user's newest query.
 - "direct": chit-chat or general knowledge, no documents needed
 - "sql": asks about document metadata (counts, names, upload dates, sizes)
 - "vector": asks about the content of uploaded documents or photos, including what a picture shows (its scene, place, objects or people)
 {context}Query: "{query}"
 Return {{"route":"direct|sql|vector","reason":"<one sentence>"}}""")
+    return await ask_json(f"""Classify the user's newest query.
+- "direct": chit-chat or general knowledge, no documents needed
+- "sql": asks about document metadata (counts, names, upload dates, sizes)
+- "vector": asks about the content of uploaded documents or photos, including what a picture shows (its scene, place, objects or people)
+{tools['lines']}
+{tools['rules']}
+{tools['today']}{context}Query: "{query}"
+Return {tools['format']}""")

@@ -1,5 +1,8 @@
-# Agentic RAG: frontend (Next.js) + backend (FastAPI) + Redis.
+# Agentic RAG: frontend (Next.js) + backend (FastAPI) + Redis, plus two OPTIONAL services that start only when asked for:
+#   sandbox  the Python code-execution sandbox      (profile "sandbox")
+#   searxng  a self-hosted web-search engine         (profile "search")
 # Everything reads ONE file: .env in this folder (copy .env.example to .env first).
+# Turn the optional services on with  COMPOSE_PROFILES=sandbox,search  in .env  (or  docker compose --profile sandbox up -d).
 name: agentic-rag
 
 services:
@@ -32,11 +35,72 @@ services:
     environment:
       # Inside the compose network Redis is reachable by its service name, not localhost.
       REDIS_URL: redis://redis:6379/0
+      # The optional services, by service name. They are only USED when ENABLE_PYTHON_TOOL / WEB_SEARCH_PROVIDERS say so.
+      SANDBOX_URL: ${SANDBOX_URL:-http://sandbox:8765}
+      SEARXNG_URL: ${SEARXNG_URL:-http://searxng:8080}
+    networks:
+      - default
+      - sandbox_net                # the ONLY network the sandbox is on
     ports:
       - "8000:8000"
     depends_on:
       redis:
         condition: service_healthy
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------------------------------------------
+  # Python sandbox. Runs untrusted, AI-written code, so it is locked down at every level:
+  #   * network: only on an `internal` Docker network (no route to the internet, to Redis, or to your databases)
+  #   * read-only root filesystem; the only writable places are small RAM-backed tmpfs folders
+  #   * ALL Linux capabilities dropped except SETUID/SETGID/CHOWN (used to give each run its own throw-away user id)
+  #   * no-new-privileges, hard memory / CPU / process limits, no swap, nothing published to the host
+  # ---------------------------------------------------------------------------------------------------------------
+  sandbox:
+    profiles: ["sandbox"]
+    build:
+      context: ./sandbox
+    image: agentic-rag-sandbox
+    environment:
+      SANDBOX_TOKEN: ${SANDBOX_TOKEN:-}          # shared secret with the backend (set it in .env)
+      SANDBOX_MAX_PARALLEL: ${SANDBOX_MAX_PARALLEL:-2}
+    networks:
+      - sandbox_net
+    user: "0:0"
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777,noexec,nosuid,nodev
+      - /work:size=${SANDBOX_TMPFS_SIZE:-256m},mode=0711,noexec,nosuid,nodev
+    cap_drop:
+      - ALL
+    cap_add:
+      - SETUID
+      - SETGID
+      - CHOWN
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    mem_limit: ${SANDBOX_MEM_LIMIT:-1g}
+    memswap_limit: ${SANDBOX_MEM_LIMIT:-1g}      # same as mem_limit = no swap
+    cpus: ${SANDBOX_CPUS:-1.5}
+    restart: unless-stopped
+
+  # Optional self-hosted search engine (open source). See searxng/settings.yml.
+  searxng:
+    profiles: ["search"]
+    image: searxng/searxng:latest
+    environment:
+      SEARXNG_SECRET: ${SEARXNG_SECRET:-change-me-please}
+      SEARXNG_BASE_URL: http://searxng:8080/
+    volumes:
+      - ./searxng/settings.yml:/etc/searxng/settings.yml:ro
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped
 
   frontend:
@@ -55,6 +119,11 @@ services:
       backend:
         condition: service_healthy
     restart: unless-stopped
+
+networks:
+  default: {}
+  sandbox_net:
+    internal: true                 # no outbound internet: this is what keeps AI-written code from reaching the network
 
 volumes:
   redis_data:

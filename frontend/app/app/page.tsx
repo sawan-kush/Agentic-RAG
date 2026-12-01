@@ -123,10 +123,11 @@ export default function Dashboard() {
         const lines = buf.split("\n"); buf = lines.pop()!;
         for (const l of lines.filter(Boolean)) {
           const ev = JSON.parse(l);
-          // One event per line. The backend sends them in this order: trace..., token..., (replace), verified, done
+          // One event per line. The backend sends them in this order: trace..., (artifacts), token..., (replace), verified, done
           if (ev.type === "trace") patch((m) => ({ ...m, trace: [...(m.trace ?? []), ev] }));
           else if (ev.type === "token") patch((m) => ({ ...m, text: m.text + ev.text }));           // append a piece of the draft
           else if (ev.type === "replace") patch((m) => ({ ...m, text: ev.text, corrected: m.corrected || ev.text !== "" }));  // overwrite the whole text
+          else if (ev.type === "artifacts") patch((m) => ({ ...m, sources: [...(m.sources ?? []), ...ev.items] }));  // a chart, before the explanation
           else if (ev.type === "verified") patch((m) => ({ ...m, verified: ev.grounded }));
           else if (ev.type === "done") {
             patch((m) => ({ ...m, sources: ev.sources, verified: m.verified ?? null }));

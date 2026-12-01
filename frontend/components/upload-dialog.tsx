@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle, Check, FileText, Image as ImageIcon, Library, Loader2, Upload, X } from "lucide-react";
+import { AlertCircle, Check, FileText, Globe, Image as ImageIcon, Library, Loader2, Upload, X } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { api, errorText } from "@/lib/api";
 import { fileProblem, isImageFile, MAX_MB, SUPPORTED_EXTENSIONS } from "@/lib/files";
@@ -21,6 +21,12 @@ export default function UploadDialog({ open, onClose, onOpenKb }: { open: boolea
   const chooseBtn = useRef<HTMLButtonElement>(null);
   const onCloseRef = useRef(onClose);   // the newest onClose, without re-running the effect below on every render
   onCloseRef.current = onClose;
+  // "Import a web page": only offered when the backend has web scraping switched on (ENABLE_WEB_SCRAPE=true).
+  const [webOn, setWebOn] = useState(false);
+  const [maxPages, setMaxPages] = useState(10);
+  const [webUrl, setWebUrl] = useState("");
+  const [crawl, setCrawl] = useState(false);
+  const [importing, setImporting] = useState(false);
 
   const update = (id: number, patch: Partial<Item>) => setItems((all) => all.map((i) => (i.id === id ? { ...i, ...patch } : i)));
 
@@ -58,8 +64,30 @@ export default function UploadDialog({ open, onClose, onOpenKb }: { open: boolea
     void pump();
   }
 
+  async function importUrl(e: React.FormEvent) {
+    e.preventDefault();
+    const url = webUrl.trim();
+    if (!url || importing) return;
+    const id = nextId.current++;
+    setItems((all) => [...all, { id, name: url, photo: false, status: "working", note: "" }]);
+    setImporting(true);
+    try {
+      const res = await api(crawl ? "/web/crawl" : "/web/scrape", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(crawl ? { url, max_pages: maxPages, index: true } : { url, index: true }) });
+      if (!res.ok) { update(id, { status: "error", note: await errorText(res) }); return; }   // blocked address, robots.txt, 20-document limit ...
+      const r = await res.json();
+      update(id, { status: "done", note: r.indexed?.already ? "Already in your knowledge base" : crawl ? `${r.pages?.length ?? 0} pages added as one document` : "Page added" });
+      setWebUrl("");
+    } catch {
+      update(id, { status: "error", note: "Couldn't reach the server. Is the backend running?" });
+    } finally {
+      setImporting(false);
+    }
+  }
+
   useEffect(() => {
     if (!open) return;
+    api("/tools").then((r) => (r.ok ? r.json() : null)).then((t) => { setWebOn(!!t?.web_scrape); if (t?.crawl_max_pages) setMaxPages(t.crawl_max_pages); }).catch(() => setWebOn(false));
     chooseBtn.current?.focus();
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onCloseRef.current(); };
     window.addEventListener("keydown", onKey);
@@ -102,6 +130,22 @@ export default function UploadDialog({ open, onClose, onOpenKb }: { open: boolea
               </div>
               <p className="mt-2 text-xs text-[var(--faint)]">Up to {MAX_MB} MB each. Photos are described by AI, so you can ask what is in them, even when they contain no text.</p>
             </div>
+
+            {webOn && (
+              <form onSubmit={importUrl} className="mt-3 rounded-xl border border-[var(--line)] p-3">
+                <label htmlFor="web-url" className="flex items-center gap-1.5 text-sm font-medium"><Globe size={14} aria-hidden className="text-[var(--muted)]" />Import a web page</label>
+                <div className="mt-2 flex gap-2">
+                  <input id="web-url" type="url" inputMode="url" value={webUrl} onChange={(e) => setWebUrl(e.target.value)} placeholder="https://example.com/article"
+                    className="focus-ring h-9 min-w-0 flex-1 rounded-lg border border-[var(--line-strong)] bg-transparent px-3 text-sm" />
+                  <button type="submit" disabled={!webUrl.trim() || importing}
+                    className="focus-ring h-9 shrink-0 rounded-full bg-[var(--red)] px-4 text-sm font-medium text-white transition-colors hover:bg-[var(--red-hover)] disabled:opacity-50">{importing ? "Importing…" : "Import"}</button>
+                </div>
+                <label className="mt-2 flex items-center gap-2 text-xs text-[var(--muted)]">
+                  <input type="checkbox" checked={crawl} onChange={(e) => setCrawl(e.target.checked)} />
+                  Also read linked pages on the same site (up to {maxPages}, follows robots.txt)
+                </label>
+              </form>
+            )}
 
             {items.length > 0 && (
               <ul aria-label="Files" className="scroll-thin mt-4 max-h-56 space-y-1.5 overflow-y-auto">

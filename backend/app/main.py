@@ -9,11 +9,14 @@ from app.pipeline import run_pipeline
 from app.ingestion import ingest, delete_document, MAX_BYTES
 from app import conversations as convs
 from app import cache, multimodal, voice
+from app.tools import settings as tool_settings
+from app.tools.routes import build_router as build_tools_router
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     print(f"[cache] Redis: {await cache.status()}")  # disabled | up | down -- visible in `docker compose logs backend`
+    print(f"[tools] {tool_settings.status()}")  # which optional tools are switched on (all off by default)
     yield
     await cache.close()
 
@@ -55,6 +58,9 @@ def valid_uuid(value: str) -> str:
 class ChatIn(BaseModel):
     query: str = Field(min_length=1, max_length=2000)  # also protects the free-tier LLM budget
     conversation_id: str | None = None
+
+
+app.include_router(build_tools_router(current_user))  # /tools, /web/*, /artifacts/* (each answers 404 when its tool is off)
 
 
 def line(event: dict) -> str:

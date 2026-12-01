@@ -22,6 +22,10 @@ them. You can also type, speak, listen to answers, or talk to it hands-free.
 - **Text to speech** (new): a **Listen** button on every answer.
 - **Voice mode, speech to speech** (new): a live spoken conversation (Gemini Live API) that answers from your
   documents and is saved in your chat history.
+- **Optional tools** (new, all off by default, all free): a **SQL tool** (ask questions about your Supabase tables, read-only,
+  row-level security), a **Python sandbox** (calculus, statistics, data analysis and charts in a hardened Docker container) and
+  **web search / scraping / crawling** (no API keys; pages can be added to your knowledge base with their source URLs).
+  They never run on a normal chat turn. See `docs/TOOLS.md`.
 
 ## Run with Docker (frontend + backend + Redis)
 Needs Docker Desktop. One file, `.env` in the project root, configures all three containers.
@@ -91,6 +95,19 @@ The cache lives in the `redis_data` Docker volume (memory cap `REDIS_MAXMEMORY`,
 entries are dropped first). If Redis is down the backend logs it once, keeps working, and reconnects by itself.
 `GET /health` shows `"redis": "up" | "down" | "disabled"`.
 
+## Optional tools (SQL, Python sandbox, web)
+Off by default and independent of each other. Turn one on in `.env`, nothing else changes for normal chat (same single router call, same
+streaming). Full guide, security model and settings: **`docs/TOOLS.md`**.
+
+| Want | Set in `.env` | Also |
+|---|---|---|
+| Ask questions about your database | `ENABLE_SQL_TOOL=true`, `SQL_ALLOWED_TABLES=documents,conversations` | run `supabase/tools.sql` once |
+| Maths, data analysis, charts | `ENABLE_PYTHON_TOOL=true`, `SANDBOX_TOKEN=<secret>` | `docker compose --profile sandbox up -d --build` |
+| Current information from the web | `ENABLE_WEB_SEARCH=true` | nothing (add `--profile search` for a self-hosted SearXNG) |
+| Read / crawl / import web pages | `ENABLE_WEB_SCRAPE=true` | nothing; the **+** window gets an "Import a web page" box |
+
+After pulling this update: `pip install -U -r requirements.txt` (adds sqlglot, aiohttp, trafilatura, ddgs) or `docker compose up -d --build`.
+
 ## Voice, speech and image features
 All of these use the **same `GEMINI_API_KEY`** and the existing `google-genai` SDK. No other AI provider is added.
 Each model can be changed in `.env`:
@@ -159,6 +176,13 @@ Backend:
 - app/cache.py           Redis helpers (optional, fail-open)
 - app/cached_embedding.py wraps the embedding model so identical text is never embedded twice
 - app/config.py          clients, model names, FallbackLLM (Gemini -> Groq, both streaming)
+- app/tools/             the optional tools (nothing here runs unless its ENABLE_* flag is on):
+    settings.py (flags, limits) · routing.py (router menu) · orchestrator.py (parallel tools + final answer) ·
+    sql_guard.py + sql_tool.py (text-to-SQL) · python_tool.py (code generation + sandbox client) ·
+    safe_http.py + web_tool.py (SSRF-safe fetch, search, scrape, crawl, indexing) · artifacts.py · routes.py
+- sandbox/               the Python sandbox container (Dockerfile + runner.py), searxng/ optional search engine
+- supabase/tools.sql     one-time SQL for the SQL tool and web-page source addresses
+- docs/TOOLS.md          setup, security model and settings of the optional tools
 
 Frontend (UI only: logs in with Supabase and calls the API through frontend/lib/api.ts):
 - lib/files.ts           which file types and sizes can be added (shared by the "+" window and the knowledge base)
@@ -168,6 +192,7 @@ Frontend (UI only: logs in with Supabase and calls the API through frontend/lib/
 - lib/voice.ts           voice mode client (WebSocket protocol)
 - components/voice-mode.tsx the full-screen voice conversation
 - components/chat-input.tsx the chat box: microphone, audio-file, voice-mode and "+" add-files buttons
+- components/artifact-view.tsx charts and files from the Python tool (fetched through the authenticated API)
 
 ## Tests (no API keys needed)
     cd backend
@@ -175,6 +200,8 @@ Frontend (UI only: logs in with Supabase and calls the API through frontend/lib/
     python -m pytest -v
     $env:TEST_REDIS_URL="redis://127.0.0.1:6379/15"; python -m pytest -v   # same tests against the real Redis container
 
+`tests/test_tools.py` covers the optional tools, including the real sandbox process and a local crawl.
+`python tests/bench_latency.py --help` compares normal-chat latency before and after the tools.
 They fake Gemini, Supabase and Pinecone, so they check our logic (what we send, how we handle replies, limits,
 ownership, caching), not Google's servers. Do one real run with your key to confirm your key can use the models:
 upload a photo, press the microphone, press Listen, and try voice mode.

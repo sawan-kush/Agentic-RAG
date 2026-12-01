@@ -5,7 +5,9 @@ Event types (one JSON object per line):
   token     {"text"}                     next piece of the answer (append it)
   replace   {"text"}                     overwrite the WHOLE answer text with this one
   verified  {"grounded","unsupported"}   result of the verifier (only for document answers)
+  artifacts {"items"}                    files / charts made by the Python tool (shown right away)
   done      {"sources"}                  always the last event
+(Events whose type starts with "_" are internal: run_pipeline consumes them and they never reach the browser.)
 """
 import asyncio, json, re, time
 from app import cache
@@ -13,6 +15,7 @@ from app.config import llm, supabase, MODEL_SALT
 from app.agents.router import route_query, format_history
 from app.agents.retriever import retrieve
 from app.agents.verifier import verify
+from app.tools import settings as tool_settings, routing as tool_routing, orchestrator  # optional tools: all OFF unless enabled in .env
 
 MAX_RETRIES = 1
 ROUTES = {"direct", "sql", "vector"}
@@ -88,8 +91,11 @@ async def run_pipeline(query: str, user_id: str, history: list[dict] | None = No
         return
 
     parts: list[str] = []
-    verified, used_sql = None, False
+    verified, used_sql, meta = None, False, {}
     async for ev in _run_pipeline(query, user_id, history):
+        if ev["type"] == "_meta":  # internal: how long an answer built on live tool data may be cached
+            meta = ev
+            continue
         if ev["type"] == "token":
             parts.append(ev["text"])
         elif ev["type"] == "replace":
@@ -102,9 +108,12 @@ async def run_pipeline(query: str, user_id: str, history: list[dict] | None = No
             text = "".join(parts)
             # Store before `done` goes out. Never store an empty answer, or an answer the verifier could
             # not confirm (a retry might do better). direct/sql answers have no verifier (verified is None).
-            if key and text.strip() and (verified is None or verified["grounded"]):
-                await cache.aset_json(key, {"text": text, "sources": ev["sources"], "verified": verified},
-                                      min(cache.ANSWER_TTL, SQL_ANSWER_TTL) if used_sql else cache.ANSWER_TTL)
+            # A tool that failed, or whose data must always be fresh (ttl 0), is never cached either.
+            if key and text.strip() and not meta.get("nocache") and (verified is None or verified["grounded"]):
+                ttl = min(cache.ANSWER_TTL, SQL_ANSWER_TTL) if used_sql else cache.ANSWER_TTL
+                if meta.get("ttl") is not None:  # live data (database / web) is kept for minutes, not an hour
+                    ttl = min(ttl, meta["ttl"])
+                await cache.aset_json(key, {"text": text, "sources": ev["sources"], "verified": verified}, ttl)
         yield ev
 
 
@@ -114,17 +123,39 @@ async def _run_pipeline(query: str, user_id: str, history: list[dict]):
     t = time.perf_counter()
     try:
         r = await route_query(query, history)
-        if r.get("route") not in ROUTES:
+        if r.get("route") not in ROUTES | set(tool_settings.enabled_routes()):
             raise ValueError(f"bad route {r.get('route')!r}")
     except Exception as e:  # if the router fails, searching the documents is the safest default
         print(f"[router] failed: {type(e).__name__}: {e}")
         r = {"route": "vector", "reason": "router unavailable, searching your documents"}
     yield trace("Router", f"{r['route']}: {r.get('reason', '')}", t)
 
+    # ---- optional tools (SQL / Python / web / scrape). Only reached when one is enabled AND the router chose it. ----
+    tools = tool_routing.plan(r) if tool_settings.any_enabled() else None
+    if tools:
+        async for ev in orchestrator.run_tools(tool_routing.ordered(tools), r, query, user_id, history, hist_text, retrieve, stream_llm):
+            yield ev
+        return
+
     if r["route"] == "direct":
         prompt = f"Conversation so far:\n{hist_text}\n\nReply to the latest user message: {query}" if hist_text else query
-        async for ev in stream_llm(prompt, []):
-            yield ev
+        if tool_settings.WEB_SEARCH_ENABLED:
+            # Gemini answers from its own knowledge FIRST. Only if it says it can't ("[[NEED_WEB]]") do we search the web.
+            # The tokens stream exactly as before; only a first chunk that might still be the marker is held for a moment.
+            need_web, parts = False, []
+            async for ev in orchestrator.stream_direct(orchestrator.DIRECT_NOTE + prompt, parts, lambda p: llm.astream(p)):
+                if ev["type"] == "_need_web":
+                    need_web = True  # (no break: the generator ends by itself and closes the model stream)
+                    continue
+                yield ev
+            if need_web:
+                yield trace("Router", "the model needs live data: searching the web", time.perf_counter())
+                async for ev in orchestrator.run_tools(["web"], {"search_query": None}, query, user_id, history, hist_text, retrieve, stream_llm):
+                    yield ev
+                return
+        else:
+            async for ev in stream_llm(prompt, []):
+                yield ev
         yield {"type": "done", "sources": []}
         return
 

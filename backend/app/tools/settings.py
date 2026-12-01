@@ -1,0 +1,94 @@
+"""Feature flags and limits for the optional tools. Every tool is OFF unless its flag is switched on in .env,
+and each one is independent: turning one on never turns another on.
+
+With every flag off, the router prompt and the pipeline behave exactly as they did before these tools existed."""
+import os
+from dotenv import load_dotenv
+
+load_dotenv()  # config.py calls this too, but this module can be imported first (same trick as cache.py)
+
+
+def _flag(name: str, default: bool = False) -> bool:
+    raw = os.getenv(name, "").strip().lower()
+    return default if not raw else raw in ("1", "true", "yes", "on")
+
+
+def _int(name: str, default: int, lo: int = 0, hi: int = 10**9) -> int:
+    try:
+        return max(lo, min(hi, int(os.getenv(name, "").strip() or default)))
+    except ValueError:
+        return default
+
+
+def _float(name: str, default: float, lo: float = 0.0, hi: float = 10**6) -> float:
+    try:
+        return max(lo, min(hi, float(os.getenv(name, "").strip() or default)))
+    except ValueError:
+        return default
+
+
+def _list(name: str, default: str = "") -> list[str]:
+    return [x.strip().lower() for x in (os.getenv(name) or default).split(",") if x.strip()]
+
+
+# ------------------------------------------------------------------ SQL (text-to-SQL on the Supabase Postgres)
+SQL_ALLOWED_TABLES = _list("SQL_ALLOWED_TABLES")  # explicit allow-list: nothing is queryable unless it is named here
+SQL_ENABLED = _flag("ENABLE_SQL_TOOL") and bool(SQL_ALLOWED_TABLES)
+SQL_MAX_ROWS = _int("SQL_MAX_ROWS", 200, 1, 1000)
+SQL_TIMEOUT_S = _int("SQL_TIMEOUT_SECONDS", 10, 1, 30)           # how long WE wait (the database has its own limit too)
+SQL_ALLOW_NON_RLS = _flag("SQL_ALLOW_TABLES_WITHOUT_RLS")        # only for shared, non-sensitive reference tables
+SQL_SCHEMA_TTL = _int("SQL_SCHEMA_CACHE_TTL", 600, 0, 86400)
+
+# ------------------------------------------------------------------ Python sandbox (separate hardened container)
+SANDBOX_URL = os.getenv("SANDBOX_URL", "").strip().rstrip("/")
+SANDBOX_TOKEN = os.getenv("SANDBOX_TOKEN", "").strip()
+PYTHON_ENABLED = _flag("ENABLE_PYTHON_TOOL") and bool(SANDBOX_URL)
+PYTHON_TIMEOUT_S = _int("PYTHON_TIMEOUT_SECONDS", 20, 2, 60)
+PYTHON_MAX_REPAIRS = _int("PYTHON_MAX_REPAIRS", 1, 0, 2)         # extra LLM calls ONLY when the first script fails
+SANDBOX_CLIENT_CONCURRENCY = _int("SANDBOX_CLIENT_CONCURRENCY", 2, 1, 8)
+
+# ------------------------------------------------------------------ Web search and scraping (no API keys)
+WEB_SEARCH_ENABLED = _flag("ENABLE_WEB_SEARCH")
+WEB_SCRAPE_ENABLED = _flag("ENABLE_WEB_SCRAPE")                   # scraping one URL, crawling a site, indexing the result
+WEB_SEARCH_PROVIDERS = _list("WEB_SEARCH_PROVIDERS", "ddgs")      # tried in order: searxng, ddgs
+SEARXNG_URL = os.getenv("SEARXNG_URL", "").strip().rstrip("/")
+WEB_RESULTS = _int("WEB_SEARCH_RESULTS", 5, 1, 10)
+WEB_FETCH_TOP = _int("WEB_FETCH_TOP", 3, 0, 5)                    # pages read in full per search (0 = snippets only)
+WEB_FETCH_TIMEOUT_S = _float("WEB_FETCH_TIMEOUT_SECONDS", 6.0, 1.0, 30.0)
+WEB_PAGE_CHARS = _int("WEB_PAGE_CHARS", 3500, 500, 20000)         # per page sent to the LLM
+WEB_MAX_BYTES = _int("WEB_MAX_BYTES", 2 * 1024 * 1024, 50_000, 10 * 1024 * 1024)
+WEB_USER_AGENT = os.getenv("WEB_USER_AGENT", "AgenticRAG-Bot/1.0 (+personal research assistant)").strip()
+WEB_RESPECT_ROBOTS = _flag("WEB_RESPECT_ROBOTS", True)
+WEB_ALLOWED_PORTS = {int(p) for p in _list("WEB_ALLOWED_PORTS", "80,443,8080,8443") if p.isdigit()}
+WEB_ALLOW_PRIVATE_NETWORKS = _flag("WEB_ALLOW_PRIVATE_NETWORKS")  # NEVER enable in production (tests / local dev only)
+WEB_CACHE_TTL = _int("WEB_CACHE_TTL", 600, 0, 86400)
+CRAWL_MAX_PAGES = _int("CRAWL_MAX_PAGES", 10, 1, 30)
+CRAWL_MAX_DEPTH = _int("CRAWL_MAX_DEPTH", 2, 0, 3)
+CRAWL_DELAY_S = _float("CRAWL_DELAY_SECONDS", 0.5, 0.0, 10.0)
+CRAWL_TIMEOUT_S = _int("CRAWL_TIMEOUT_SECONDS", 60, 5, 180)
+CHAT_CRAWL_PAGES = _int("CHAT_CRAWL_PAGES", 5, 1, 10)             # pages when a CHAT message asks to crawl
+
+# ------------------------------------------------------------------ Shared
+TOOL_RATE_PER_MINUTE = _int("TOOL_RATE_PER_MINUTE", 20, 1, 1000)  # per user, per tool family
+ARTIFACT_MAX_BYTES = _int("ARTIFACT_MAX_BYTES", 2 * 1024 * 1024, 10_000, 10 * 1024 * 1024)
+
+# Short answer-cache lifetimes (seconds) for answers that depend on live data.
+TTL_DATABASE, TTL_WEB, TTL_SCRAPE = 60, 300, 300
+
+TOOL_ROUTES = ("database", "python", "web", "scrape")
+
+
+def enabled_routes() -> list[str]:
+    """Route names the router may choose right now (read at call time, so tests can flip the flags)."""
+    return [r for r, on in (("database", SQL_ENABLED), ("python", PYTHON_ENABLED),
+                            ("web", WEB_SEARCH_ENABLED), ("scrape", WEB_SCRAPE_ENABLED)) if on]
+
+
+def any_enabled() -> bool:
+    return bool(enabled_routes())
+
+
+def status() -> dict:
+    """What the frontend may offer. Pure configuration: it never touches the network."""
+    return {"sql": SQL_ENABLED, "python": PYTHON_ENABLED, "web_search": WEB_SEARCH_ENABLED, "web_scrape": WEB_SCRAPE_ENABLED,
+            "crawl_max_pages": CRAWL_MAX_PAGES}

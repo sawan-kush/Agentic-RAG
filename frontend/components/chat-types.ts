@@ -1,5 +1,10 @@
 export type Trace = { agent: string; detail: string; ms: number };
-export type Source = { docId: string; fileName: string };
+// One entry under an answer. Documents have a docId. The optional tools add: web pages (url), the SQL that was run (sql),
+// and files / charts made by the Python tool (artifactId). Entries without `kind` are documents (the original shape).
+export type Source = {
+  docId?: string; fileName: string; kind?: "doc" | "web" | "sql" | "artifact";
+  url?: string; sql?: string; artifactId?: string; mime?: string; inline?: boolean; size?: number;
+};
 
 export type Msg = {
   role: "user" | "ai"; text: string;
