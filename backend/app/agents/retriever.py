@@ -30,13 +30,28 @@ class Chunk:
 Ranked = list[tuple[str, Chunk]]
 
 
-async def dense_search(retriever, q: str) -> Ranked:
+async def dense_search(retriever, q: str, completed_doc_ids: set[str]) -> Ranked:
     out: Ranked = []
     for n in await retriever.aretrieve(q):
         doc_id = n.node.metadata.get("doc_id")
+        # Pinecone may contain vectors left behind by an interrupted upload or failed cleanup.
+        # Only documents whose database state is completed are eligible for retrieval.
+        if not doc_id or doc_id not in completed_doc_ids:
+            continue
         key = f"{doc_id}#{n.node.node_id}"
         out.append((key, Chunk(n.node.get_content(), doc_id, n.node.metadata.get("file_name"), n.score or 0)))
     return out
+
+
+def _completed_document_ids(user_id: str) -> set[str]:
+    response = (
+        supabase.table("documents")
+        .select("id")
+        .eq("user_id", user_id)
+        .eq("ingestion_status", "completed")
+        .execute()
+    )
+    return {row["id"] for row in (response.data or []) if row.get("id")}
 
 
 def to_or_query(q: str) -> str:
@@ -46,7 +61,7 @@ def to_or_query(q: str) -> str:
     return " | ".join(words[:15])
 
 
-async def keyword_search(q: str, user_id: str, limit: int) -> Ranked:
+async def keyword_search(q: str, user_id: str, limit: int, completed_doc_ids: set[str]) -> Ranked:
     tsq = to_or_query(q)
     if not tsq:
         return []
@@ -58,7 +73,8 @@ async def keyword_search(q: str, user_id: str, limit: int) -> Ranked:
         # If the SQL wasn't run yet (or Postgres hiccups) we still answer, with dense search only.
         print(f"[retriever] keyword search skipped: {type(e).__name__}: {e}")
         return []
-    return [(r["id"], Chunk(r["content"], r["doc_id"], r["file_name"], r["rank"])) for r in rows]
+    return [(r["id"], Chunk(r["content"], r["doc_id"], r["file_name"], r["rank"]))
+            for r in rows if r.get("doc_id") in completed_doc_ids]
 
 
 def rrf(ranked_lists: list[Ranked]) -> list[Chunk]:
@@ -94,6 +110,16 @@ async def make_queries(query: str, history: list[dict] | None) -> list[str]:
 async def retrieve(query: str, user_id: str, top_k: int = 5, history: list[dict] | None = None):
     queries = await make_queries(query, history)
 
+    try:
+        completed_doc_ids = await asyncio.to_thread(_completed_document_ids, user_id)
+    except Exception as e:
+        # Fail closed: a document in `processing` or `failed` state must never become searchable.
+        print(f"[retriever] completion-state lookup failed: {type(e).__name__}: {e}")
+        return [], queries
+
+    if not completed_doc_ids:
+        return [], queries
+
     index = VectorStoreIndex.from_vector_store(vector_store)
     # Per-user isolation: Pinecone only returns chunks tagged with this user's id
     filters = MetadataFilters(filters=[MetadataFilter(key="user_id", value=user_id, operator=FilterOperator.EQ)])
@@ -102,8 +128,8 @@ async def retrieve(query: str, user_id: str, top_k: int = 5, history: list[dict]
     # For every sub-query run BOTH searches at the same time, then fuse all the lists together.
     jobs = []
     for q in queries:
-        jobs.append(dense_search(retriever, q))
-        jobs.append(keyword_search(q, user_id, top_k))
+        jobs.append(dense_search(retriever, q, completed_doc_ids))
+        jobs.append(keyword_search(q, user_id, top_k, completed_doc_ids))
     ranked_lists = await asyncio.gather(*jobs)
 
     chunks = rrf(list(ranked_lists))[:top_k]

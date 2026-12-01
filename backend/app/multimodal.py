@@ -10,11 +10,13 @@ No other AI provider is involved, and each model name is configurable in .env (s
 
 Redis (when enabled) caches OCR text by file content and synthesized speech by text, so retries are free.
 """
-import base64, hashlib, io, os, re, wave
+import base64, hashlib, io, os, re, wave, asyncio
 from fastapi import HTTPException
 from google.genai import types
+from pypdf import PdfReader, PdfWriter
 from app import cache
 from app.config import llm, GEMINI_OCR_MODEL, GEMINI_VISION_MODEL, GEMINI_STT_MODEL, GEMINI_TTS_MODEL, GEMINI_TTS_VOICE
+from app.quota_retry import fallback_backoff, is_transient_google_error, retry_after_seconds, status_code
 
 client = llm.gemini  # the one Gemini client the whole backend shares
 
@@ -30,6 +32,9 @@ MAX_AUDIO_BYTES = 10 * 1024 * 1024                 # same 10 MB ceiling as docum
 OCR_MAX_TOKENS = _int_env("OCR_MAX_OUTPUT_TOKENS", 65536)
 OCR_TIMEOUT_MS = 180_000                           # a big scanned PDF can take a while
 OCR_TTL = _int_env("OCR_CACHE_TTL", 7 * 24 * 3600)
+OCR_PDF_BATCH_PAGES = max(1, _int_env("OCR_PDF_BATCH_PAGES", 5))
+OCR_MAX_ATTEMPTS = max(1, _int_env("OCR_MAX_ATTEMPTS", 6))
+OCR_MAX_RETRY_DELAY_SECONDS = max(1, _int_env("OCR_MAX_RETRY_DELAY_SECONDS", 300))
 VISION_TIMEOUT_MS = 120_000
 VISION_MAX_TOKENS = _int_env("VISION_MAX_OUTPUT_TOKENS", 8192)
 TTS_MAX_CHARS = _int_env("TTS_MAX_CHARS", 3000)    # ~3 minutes of speech; longer answers are read up to this point
@@ -40,7 +45,7 @@ STT_MODE = (os.getenv("GEMINI_STT_MODE") or "smart").lower()  # "smart" drops fi
 
 def gemini_error(e: Exception, what: str) -> HTTPException:
     """Turns a Gemini failure into a short message for the user. The details stay in the server log."""
-    code = getattr(e, "code", None)
+    code = status_code(e)
     print(f"[{what}] Gemini call failed: {type(e).__name__}: {str(e)[:300]}")
     if code == 429:
         return HTTPException(429, f"The {what} service is busy right now (rate limit). Please try again in a minute.")
@@ -79,29 +84,136 @@ OCR_PROMPT = """You are an OCR engine. Transcribe ALL the text in this {kind} ex
 - Output ONLY the transcribed text. If there is no readable text at all, output exactly: [NO_TEXT]"""
 
 
+class OCRBatchTooLarge(RuntimeError):
+    """Gemini hit its output-token ceiling; split this PDF page range into smaller batches."""
+
+
+async def _ocr_request(data: bytes, mime: str, kind: str, label: str) -> str:
+    """OCR one image or one small PDF page batch, with RetryInfo-aware retries."""
+    for attempt in range(OCR_MAX_ATTEMPTS):
+        try:
+            response = await client.aio.models.generate_content(
+                model=GEMINI_OCR_MODEL,
+                contents=[
+                    types.Part.from_bytes(data=data, mime_type=mime),
+                    OCR_PROMPT.format(kind=kind),
+                ],
+                config=types.GenerateContentConfig(
+                    temperature=0,
+                    max_output_tokens=OCR_MAX_TOKENS,
+                    http_options=types.HttpOptions(timeout=OCR_TIMEOUT_MS),
+                ),
+            )
+            if response.candidates and "MAX_TOKENS" in str(
+                getattr(response.candidates[0], "finish_reason", "")
+            ):
+                raise OCRBatchTooLarge(f"OCR output for {label} reached the token limit")
+            text = (response.text or "").strip()
+            return "" if text == "[NO_TEXT]" else text
+        except OCRBatchTooLarge:
+            raise
+        except Exception as exc:
+            if not is_transient_google_error(exc) or attempt + 1 >= OCR_MAX_ATTEMPTS:
+                raise gemini_error(exc, "text recognition (OCR)") from exc
+            server_delay = retry_after_seconds(exc)
+            delay = server_delay if server_delay is not None else fallback_backoff(attempt, 2.0)
+            if delay > OCR_MAX_RETRY_DELAY_SECONDS:
+                raise HTTPException(
+                    429,
+                    f"OCR quota is temporarily exhausted. Google requested a {delay:.0f}s wait. "
+                    "Please retry the upload later; successfully OCR'd page batches are cached.",
+                ) from exc
+            print(
+                f"[ocr] transient Gemini error for {label} ({type(exc).__name__}); "
+                f"retry {attempt + 1}/{OCR_MAX_ATTEMPTS - 1} in {delay:.1f}s"
+            )
+            await asyncio.sleep(delay)
+    return ""
+
+
 async def ocr(data: bytes, mime: str) -> str:
-    """Text found in a scanned PDF or an image ('' if there is none). Cached by file content,
-    so re-uploading after a failure doesn't pay for the same OCR twice."""
-    key = cache.key("ocr", cache.digest(GEMINI_OCR_MODEL, hashlib.sha256(data).hexdigest()))
-    hit = await cache.aget_json(key)
-    if isinstance(hit, dict) and isinstance(hit.get("text"), str):
-        return hit["text"]
-    kind = "document" if mime == "application/pdf" else "image"
+    """OCR an image or scanned PDF.
+
+    PDFs are sent in small page batches. Each completed page batch is cached independently,
+    so if a 500-page scan hits quota, a retry skips page batches already transcribed.
+    """
+    file_hash = hashlib.sha256(data).hexdigest()
+    whole_key = cache.key("ocr", cache.digest(GEMINI_OCR_MODEL, file_hash))
+    whole_hit = await cache.aget_json(whole_key)
+    if isinstance(whole_hit, dict) and isinstance(whole_hit.get("text"), str):
+        return whole_hit["text"]
+
+    if mime != "application/pdf":
+        text = await _ocr_request(data, mime, "image", "image")
+        if text:
+            await cache.aset_json(whole_key, {"text": text}, OCR_TTL)
+        return text
+
     try:
-        r = await client.aio.models.generate_content(
-            model=GEMINI_OCR_MODEL,
-            contents=[types.Part.from_bytes(data=data, mime_type=mime), OCR_PROMPT.format(kind=kind)],
-            config=types.GenerateContentConfig(temperature=0, max_output_tokens=OCR_MAX_TOKENS,
-                                               http_options=types.HttpOptions(timeout=OCR_TIMEOUT_MS)))
-    except Exception as e:
-        raise gemini_error(e, "text recognition (OCR)") from e
-    if r.candidates and "MAX_TOKENS" in str(getattr(r.candidates[0], "finish_reason", "")):
-        print("[ocr] output hit the token limit: a very long document may be only partly extracted")
-    text = (r.text or "").strip()
-    if text == "[NO_TEXT]":
-        text = ""
+        reader = PdfReader(io.BytesIO(data))
+        page_count = len(reader.pages)
+    except Exception as exc:
+        raise HTTPException(422, "The scanned PDF could not be opened for OCR.") from exc
+    if page_count == 0:
+        return ""
+
+    async def process_page_range(start: int, end: int) -> str:
+        """OCR a range, recursively halving it if the model output limit is reached."""
+        batch_key = cache.key(
+            "ocrpage",
+            cache.digest(GEMINI_OCR_MODEL, file_hash, f"{start}:{end}", OCR_PROMPT),
+        )
+        cached = await cache.aget_json(batch_key)
+        if isinstance(cached, dict) and cached.get("split") is True:
+            middle = start + (end - start) // 2
+            return await process_page_range(start, middle) + "\n\n" + await process_page_range(middle, end)
+        if isinstance(cached, dict) and isinstance(cached.get("text"), str):
+            print(f"[ocr] pages {start + 1}-{end} of {page_count}: reused cached OCR")
+            return cached["text"]
+
+        writer = PdfWriter()
+        for page_index in range(start, end):
+            writer.add_page(reader.pages[page_index])
+        output = io.BytesIO()
+        writer.write(output)
+        page_pdf = output.getvalue()
+        batch_label = f"pages {start + 1}-{end} of {page_count}"
+
+        try:
+            page_text = await _ocr_request(
+                page_pdf,
+                "application/pdf",
+                "document",
+                batch_label,
+            )
+        except OCRBatchTooLarge:
+            if end - start <= 1:
+                raise HTTPException(
+                    422,
+                    f"Gemini could not transcribe page {start + 1} within its output limit. "
+                    "Try a clearer or lower-resolution scan for that page.",
+                )
+            # Remember that the range needs splitting, then cache each successful half independently.
+            await cache.aset_json(batch_key, {"split": True}, OCR_TTL)
+            middle = start + (end - start) // 2
+            print(f"[ocr] splitting {batch_label} into smaller page batches")
+            return await process_page_range(start, middle) + "\n\n" + await process_page_range(middle, end)
+
+        # Cache immediately after each successful batch, not after the whole book.
+        await cache.aset_json(batch_key, {"text": page_text}, OCR_TTL)
+        print(f"[ocr] {batch_label}: extracted {len(page_text)} characters")
+        return page_text
+
+    extracted: list[str] = []
+    for start in range(0, page_count, OCR_PDF_BATCH_PAGES):
+        end = min(page_count, start + OCR_PDF_BATCH_PAGES)
+        page_text = await process_page_range(start, end)
+        if page_text:
+            extracted.append(f"\n\n[Pages {start + 1}-{end}]\n{page_text}")
+
+    text = "".join(extracted).strip()
     if text:
-        await cache.aset_json(key, {"text": text}, OCR_TTL)
+        await cache.aset_json(whole_key, {"text": text}, OCR_TTL)
     return text
 
 

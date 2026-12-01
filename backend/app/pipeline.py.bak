@@ -1,0 +1,573 @@
+"""Orchestrates the 3 agents. Yields events that main.py streams to the browser.
+
+Event types:
+  trace     {"agent","detail","ms"}
+  token     {"text"}
+  replace   {"text"}
+  verified  {"grounded","unsupported"}
+  artifacts {"items"}
+  done      {"sources"}
+
+Internal events start with "_".
+"""
+
+import asyncio
+import json
+import re
+import time
+
+from app import cache
+from app.config import llm, supabase, MODEL_SALT
+
+from app.agents.router import route_query, format_history
+from app.agents.retriever import retrieve
+from app.agents.verifier import verify
+
+from app.tools import (
+    settings as tool_settings,
+    routing as tool_routing,
+    orchestrator,
+)
+
+
+MAX_RETRIES = 1
+ROUTES = {"direct", "sql", "vector"}
+
+
+def trace(agent: str, detail: str, started: float) -> dict:
+    return {
+        "type": "trace",
+        "agent": agent,
+        "detail": detail,
+        "ms": round((time.perf_counter() - started) * 1000),
+    }
+
+
+async def stream_llm(prompt: str, parts: list[str]):
+    """Stream answer tokens and record them in parts."""
+
+    async for kind, piece in llm.astream(prompt):
+        if kind == "reset":
+            parts.clear()
+            yield {
+                "type": "replace",
+                "text": "",
+            }
+        else:
+            parts.append(piece)
+            yield {
+                "type": "token",
+                "text": piece,
+            }
+
+
+async def safe_verify(answer: str, chunks) -> dict:
+    """Prevent verifier failures from destroying an answer."""
+
+    try:
+        result = await verify(answer, chunks)
+
+        return {
+            "grounded": bool(result.get("grounded")),
+            "unsupported": list(result.get("unsupported") or []),
+            "failed": False,
+        }
+
+    except Exception as e:
+        print(f"[verifier] failed: {type(e).__name__}: {e}")
+
+        return {
+            "grounded": False,
+            "unsupported": [],
+            "failed": True,
+        }
+
+
+IMAGE_FILE = re.compile(
+    r"\.(png|jpe?g|webp|heic|heif)$",
+    re.I,
+)
+
+PHOTO_NOTE = (
+    "Some context items are AI descriptions of the user's uploaded "
+    "photos and images, written from what the picture shows. "
+    "Treat them as the contents of the photo and answer questions "
+    "about the photo from them (the scene, place, landmarks, objects, "
+    "how people look, any text). Never name a real person from how "
+    "they look: describe them instead. If a description doesn't say "
+    "something, say you can't tell that from the photo.\n\n"
+)
+
+
+def answer_prompt(query: str, chunks, hist_text: str) -> str:
+    ctx = "\n\n".join(
+        f"[{i}] ({chunk.file_name}) {chunk.text}"
+        for i, chunk in enumerate(chunks)
+    )
+
+    convo = (
+        f"Conversation so far (only to understand the question):\n"
+        f"{hist_text}\n\n"
+        if hist_text
+        else ""
+    )
+
+    photos = (
+        PHOTO_NOTE
+        if any(IMAGE_FILE.search(c.file_name) for c in chunks)
+        else ""
+    )
+
+    return (
+        "Answer ONLY from the context. "
+        "If it is not there, say you could not find it.\n\n"
+        f"{photos}{convo}Context:\n{ctx}\n\nQuestion: {query}"
+    )
+
+
+SQL_ANSWER_TTL = 300
+
+
+async def answer_cache_key(
+    query: str,
+    user_id: str,
+    history: list[dict],
+) -> str | None:
+    """Build a user-specific answer cache key.
+
+    Include authorization state so a user removed from the SQL allow-list
+    cannot receive a previously cached business-SQL answer.
+    """
+
+    version = await cache.docs_version(user_id)
+
+    if version is None:
+        return None
+
+    convo = json.dumps(
+        [[m["role"], m["text"]] for m in history],
+        ensure_ascii=False,
+    )
+
+    return cache.key(
+        "ans",
+        cache.digest(
+            MODEL_SALT,
+            user_id,
+            version,
+            tool_settings.sql_user_allowed(user_id),
+            " ".join(query.split()),
+            convo,
+        ),
+    )
+
+
+async def run_pipeline(
+    query: str,
+    user_id: str,
+    history: list[dict] | None = None,
+):
+    """Public pipeline entry point."""
+
+    history = history or []
+
+    started = time.perf_counter()
+
+    key = await answer_cache_key(query, user_id, history)
+    hit = await cache.aget_json(key) if key else None
+
+    if (
+        isinstance(hit, dict)
+        and "text" in hit
+        and "sources" in hit
+    ):
+        yield trace("Cache", "answer served from Redis", started)
+
+        yield {
+            "type": "token",
+            "text": hit["text"],
+        }
+
+        if hit.get("verified"):
+            yield {
+                "type": "verified",
+                **hit["verified"],
+            }
+
+        yield {
+            "type": "done",
+            "sources": hit["sources"],
+        }
+
+        return
+
+    parts = []
+    verified = None
+    used_sql = False
+    meta = {}
+
+    async for event in _run_pipeline(query, user_id, history):
+
+        if event["type"] == "_meta":
+            meta = event
+            continue
+
+        if event["type"] == "token":
+            parts.append(event["text"])
+
+        elif event["type"] == "replace":
+            parts = [event["text"]]
+
+        elif event["type"] == "verified":
+            verified = {
+                "grounded": event["grounded"],
+                "unsupported": event["unsupported"],
+            }
+
+        elif (
+            event["type"] == "trace"
+            and event["agent"] == "Metadata query"
+        ):
+            used_sql = True
+
+        elif event["type"] == "done":
+            text = "".join(parts)
+
+            if (
+                key
+                and text.strip()
+                and not meta.get("nocache")
+                and (verified is None or verified["grounded"])
+            ):
+                ttl = (
+                    min(cache.ANSWER_TTL, SQL_ANSWER_TTL)
+                    if used_sql
+                    else cache.ANSWER_TTL
+                )
+
+                if meta.get("ttl") is not None:
+                    ttl = min(ttl, meta["ttl"])
+
+                await cache.aset_json(
+                    key,
+                    {
+                        "text": text,
+                        "sources": event["sources"],
+                        "verified": verified,
+                    },
+                    ttl,
+                )
+
+        yield event
+
+
+async def _run_pipeline(
+    query: str,
+    user_id: str,
+    history: list[dict],
+):
+    hist_text = format_history(history)
+
+    # --------------------------------------------------------------
+    # 1. Route the request
+    # --------------------------------------------------------------
+
+    started = time.perf_counter()
+
+    try:
+        route = await route_query(query, history)
+
+        allowed_routes = (
+            ROUTES | set(tool_settings.enabled_routes())
+        )
+
+        if route.get("route") not in allowed_routes:
+            raise ValueError(
+                f"bad route {route.get('route')!r}"
+            )
+
+    except Exception as e:
+        print(f"[router] failed: {type(e).__name__}: {e}")
+
+        route = {
+            "route": "vector",
+            "reason": "router unavailable, searching your documents",
+        }
+
+    yield trace(
+        "Router",
+        f"{route['route']}: {route.get('reason', '')}",
+        started,
+    )
+
+    # --------------------------------------------------------------
+    # 2. Determine optional tool routes
+    # --------------------------------------------------------------
+
+    tools = (
+        tool_routing.plan(route)
+        if tool_settings.any_enabled()
+        else None
+    )
+
+    # --------------------------------------------------------------
+    # 3. BUSINESS SQL AUTHORIZATION
+    # --------------------------------------------------------------
+    #
+    # user_id is received from main.current_user().
+    # main.current_user() verifies the Supabase JWT.
+    #
+    # Never trust a user ID supplied in the chat request.
+    #
+    # If an unauthorized account requests business SQL:
+    #   - Do not load the SQL schema.
+    #   - Do not call the SQL tool.
+    #   - Do not execute a database query.
+    #   - Do not ask the LLM to generate a SQL query.
+    #   - Do not cache the access-denied answer.
+    #
+
+    if (
+        tools
+        and "database" in tools
+        and not tool_settings.sql_user_allowed(user_id)
+    ):
+        yield trace(
+            "SQL access",
+            "denied: this account is not authorized to use business SQL",
+            time.perf_counter(),
+        )
+
+        yield {
+            "type": "token",
+            "text": (
+                "Access denied. You don't have permission to access "
+                "the business SQL database. Please contact the "
+                "account owner to request access."
+            ),
+        }
+
+        yield {
+            "type": "_meta",
+            "ttl": 0,
+            "nocache": True,
+        }
+
+        yield {
+            "type": "done",
+            "sources": [],
+        }
+
+        return
+
+    # --------------------------------------------------------------
+    # 4. Execute authorized optional tools
+    # --------------------------------------------------------------
+
+    if tools:
+        async for event in orchestrator.run_tools(
+            tool_routing.ordered(tools),
+            route,
+            query,
+            user_id,
+            history,
+            hist_text,
+            retrieve,
+            stream_llm,
+        ):
+            yield event
+
+        return
+
+    # --------------------------------------------------------------
+    # 5. Normal direct-answer route
+    # --------------------------------------------------------------
+
+    if route["route"] == "direct":
+
+        prompt = (
+            f"Conversation so far:\n{hist_text}\n\n"
+            f"Reply to the latest user message: {query}"
+            if hist_text
+            else query
+        )
+
+        if tool_settings.WEB_SEARCH_ENABLED:
+
+            need_web = False
+            parts = []
+
+            async for event in orchestrator.stream_direct(
+                orchestrator.DIRECT_NOTE + prompt,
+                parts,
+                lambda p: llm.astream(p),
+            ):
+
+                if event["type"] == "_need_web":
+                    need_web = True
+                    continue
+
+                yield event
+
+            if need_web:
+                yield trace(
+                    "Router",
+                    "the model needs live data: searching the web",
+                    time.perf_counter(),
+                )
+
+                async for event in orchestrator.run_tools(
+                    ["web"],
+                    {"search_query": None},
+                    query,
+                    user_id,
+                    history,
+                    hist_text,
+                    retrieve,
+                    stream_llm,
+                ):
+                    yield event
+
+                return
+
+        else:
+            async for event in stream_llm(prompt, []):
+                yield event
+
+        yield {
+            "type": "done",
+            "sources": [],
+        }
+
+        return
+
+    # --------------------------------------------------------------
+    # 6. Legacy SQL route: personal document metadata only
+    # --------------------------------------------------------------
+
+    if route["route"] == "sql":
+
+        started = time.perf_counter()
+
+        rows = await asyncio.to_thread(
+            lambda: supabase.table("documents")
+            .select(
+                "file_name,created_at,chunk_count,size_bytes"
+            )
+            .eq("user_id", user_id)
+            .execute()
+            .data
+        )
+
+        yield trace(
+            "Metadata query",
+            f"{len(rows)} rows",
+            started,
+        )
+
+        async for event in stream_llm(
+            f"Answer using this document list only:\n{rows}\n\nQ: {query}",
+            [],
+        ):
+            yield event
+
+        yield {
+            "type": "done",
+            "sources": [],
+        }
+
+        return
+
+    # --------------------------------------------------------------
+    # 7. Normal vector retrieval route
+    # --------------------------------------------------------------
+
+    top_k = 5
+    chunks = []
+    answer = ""
+
+    for attempt in range(MAX_RETRIES + 1):
+
+        started = time.perf_counter()
+
+        chunks, subs = await retrieve(
+            query,
+            user_id,
+            top_k,
+            history,
+        )
+
+        yield trace(
+            "Retriever",
+            f"{len(chunks)} chunks (hybrid), top-k {top_k}, "
+            f"{len(subs)} sub-queries",
+            started,
+        )
+
+        prompt = answer_prompt(query, chunks, hist_text)
+
+        if attempt == 0:
+            parts = []
+
+            async for event in stream_llm(prompt, parts):
+                yield event
+
+            answer = "".join(parts)
+
+        else:
+            answer = (
+                await llm.acomplete(prompt)
+            ).text
+
+        started = time.perf_counter()
+
+        verification = await safe_verify(answer, chunks)
+
+        if verification["failed"]:
+            detail = "check failed, answer not verified"
+
+        else:
+            detail = (
+                "grounded"
+                if verification["grounded"]
+                else f"ungrounded: {len(verification['unsupported'])} claims"
+            )
+
+        yield trace("Verifier", detail, started)
+
+        if (
+            not verification["grounded"]
+            and not verification["failed"]
+            and attempt < MAX_RETRIES
+        ):
+            top_k = 12
+            continue
+
+        if attempt > 0:
+            yield {
+                "type": "replace",
+                "text": answer,
+            }
+
+        yield {
+            "type": "verified",
+            "grounded": verification["grounded"],
+            "unsupported": len(verification["unsupported"]),
+        }
+
+        break
+
+    sources = list(
+        {
+            chunk.doc_id: {
+                "docId": chunk.doc_id,
+                "fileName": chunk.file_name,
+            }
+            for chunk in chunks
+        }.values()
+    )
+
+    yield {
+        "type": "done",
+        "sources": sources,
+    }

@@ -72,7 +72,10 @@ async def answer_cache_key(query: str, user_id: str, history: list[dict]) -> str
     if version is None:
         return None
     convo = json.dumps([[m["role"], m["text"]] for m in history], ensure_ascii=False)
-    return cache.key("ans", cache.digest(MODEL_SALT, user_id, version, " ".join(query.split()), convo))
+    # Include current SQL authorization in the key. If an account is removed from the allow-list,
+    # it cannot receive a previously cached business-SQL answer.
+    return cache.key("ans", cache.digest(MODEL_SALT, user_id, version, str(tool_settings.sql_user_allowed(user_id)), 
+                                          " ".join(query.split()), convo))
 
 
 async def run_pipeline(query: str, user_id: str, history: list[dict] | None = None):
@@ -132,6 +135,20 @@ async def _run_pipeline(query: str, user_id: str, history: list[dict]):
 
     # ---- optional tools (SQL / Python / web / scrape). Only reached when one is enabled AND the router chose it. ----
     tools = tool_routing.plan(r) if tool_settings.any_enabled() else None
+
+    # Business Text-to-SQL authorization. user_id comes from main.current_user(), which
+    # verifies the Supabase JWT; never trust a UID supplied in the chat request.
+    # Deny before the SQL tool is invoked, so no schema lookup or SQL query is executed.
+    if tools and "database" in tools and not tool_settings.sql_user_allowed(user_id):
+        yield trace("SQL access", "denied: this account is not authorized to use business SQL", time.perf_counter())
+        yield {"type": "token", "text": (
+            "Access denied. You don't have permission to access the business SQL database. "
+            "Please contact the account owner to request access."
+        )}
+        yield {"type": "_meta", "ttl": 0, "nocache": True}
+        yield {"type": "done", "sources": []}
+        return
+
     if tools:
         async for ev in orchestrator.run_tools(tool_routing.ordered(tools), r, query, user_id, history, hist_text, retrieve, stream_llm):
             yield ev

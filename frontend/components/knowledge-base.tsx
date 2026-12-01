@@ -7,12 +7,17 @@ import { api, errorText } from "@/lib/api";
 import { fileProblem, isImageFile, MAX_DOCS, MAX_MB, SUPPORTED_EXTENSIONS, SUPPORTED_LABEL } from "@/lib/files";
 
 // `content` is loaded only when you open a text document (it can be large), so it is optional here.
-type Doc = { id: string; file_name: string; created_at: string; chunk_count: number; mime: string; storage_path: string; content?: string };
+type Doc = { id: string; file_name: string; created_at: string; chunk_count: number; mime: string; storage_path: string; ingestion_status?: "processing" | "completed" | "failed"; ingestion_error?: string | null; content_hash?: string | null; content?: string };
 
 const isPdf = (d: Doc) => d.mime === "application/pdf";
 const isImage = (d: Doc) => d.mime.startsWith("image/");
 const kind = (d: Doc) => (isPdf(d) ? "PDF" : (d.file_name.split(".").pop() ?? "").toUpperCase() || "TEXT");
 const chunks = (n: number) => `${n} chunk${n === 1 ? "" : "s"}`;
+const ingestionLabel = (d: Doc) => d.ingestion_status === "failed"
+  ? (d.content_hash ? "Failed · upload the exact same file to resume" : "Incomplete legacy upload · delete and re-upload")
+  : d.ingestion_status === "processing"
+    ? "Indexing in progress…"
+    : chunks(d.chunk_count);
 const fmtDate = (s: string) => new Date(s).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 const iconBtn = "focus-ring rounded-lg p-2 text-[var(--muted)] transition-colors hover:bg-[var(--hover-2)] hover:text-[var(--ink)]";
 
@@ -32,10 +37,11 @@ export default function KnowledgeBase({ open, onClose, initialDocId, onMenu }: {
   const [error, setError] = useState("");
   const [confirmId, setConfirmId] = useState<string | null>(null);   // which row is asking "Delete?"
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const activeDocsCount = docs.filter((d) => d.ingestion_status !== "failed").length;
   const consumed = useRef<string | null>(null);  // so a source button only auto-opens its document once
 
   const load = async () => {
-    const { data } = await supabase.from("documents").select("id,file_name,created_at,chunk_count,mime,storage_path")
+    const { data } = await supabase.from("documents").select("id,file_name,created_at,chunk_count,mime,storage_path,ingestion_status,ingestion_error,content_hash")
       .order("created_at", { ascending: false });
     setDocs(data ?? []); setLoading(false);
   };
@@ -65,7 +71,8 @@ export default function KnowledgeBase({ open, onClose, initialDocId, onMenu }: {
     setError("");
     const problem = fileProblem(f);   // wrong type, empty or too big
     if (problem) return setError(problem);
-    if (docs.length >= MAX_DOCS) return setError(`You have reached the limit of ${MAX_DOCS} documents. Delete one to upload another.`);
+    // The backend checks the content hash before enforcing the document limit, so an exact
+    // retry of a failed upload is allowed even when the knowledge base is otherwise full.
 
     setUploading(true); setReading(isImageFile(f.name));
     try {
@@ -118,7 +125,7 @@ export default function KnowledgeBase({ open, onClose, initialDocId, onMenu }: {
             ) : (
               <div className="flex min-w-0 items-baseline gap-3">
                 <h1 className="text-sm font-medium">Knowledge base</h1>
-                <span className="text-xs tabular-nums text-[var(--faint)]">{docs.length}/{MAX_DOCS} documents</span>
+                <span className="text-xs tabular-nums text-[var(--faint)]">{activeDocsCount}/{MAX_DOCS} documents</span>
               </div>
             )}
             <button onClick={onClose} aria-label="Back to chat" title="Back to chat" className={`${iconBtn} ml-auto`}><X size={18} /></button>
@@ -167,7 +174,7 @@ export default function KnowledgeBase({ open, onClose, initialDocId, onMenu }: {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-medium">{uploading ? (reading ? "Looking at your photo…" : "Indexing…") : dragging ? "Drop to upload" : "Drop a file here, or click to browse"}</span>
-                    <span className="mt-0.5 block text-xs text-[var(--muted)]">{SUPPORTED_LABEL} · up to {MAX_MB} MB each · {docs.length}/{MAX_DOCS} documents</span>
+                    <span className="mt-0.5 block text-xs text-[var(--muted)]">{SUPPORTED_LABEL} · up to {MAX_MB} MB each · {activeDocsCount}/{MAX_DOCS} documents</span>
                   </span>
                   <input type="file" accept={SUPPORTED_EXTENSIONS.join(",")} className="sr-only" disabled={uploading}
                     onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) upload(f); }} />
@@ -194,10 +201,10 @@ export default function KnowledgeBase({ open, onClose, initialDocId, onMenu }: {
                           <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${isPdf(d) ? "bg-[var(--red-soft)] text-[var(--red)]" : "bg-[var(--hover-2)] text-[var(--muted)]"}`}>{isImage(d) ? <ImageIcon size={16} /> : <FileText size={16} />}</span>
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-sm font-medium">{d.file_name}</span>
-                            <span className="mt-0.5 block text-xs text-[var(--muted)]">{fmtDate(d.created_at)}<span className="sm:hidden"> · {chunks(d.chunk_count)}</span></span>
+                            <span className="mt-0.5 block text-xs text-[var(--muted)]">{fmtDate(d.created_at)}<span className="sm:hidden"> · {ingestionLabel(d)}</span></span>
                           </span>
                         </button>
-                        <span className="hidden shrink-0 text-xs tabular-nums text-[var(--muted)] sm:block">{chunks(d.chunk_count)}</span>
+                        <span className={`hidden shrink-0 text-xs tabular-nums sm:block ${d.ingestion_status === "failed" ? "text-red-600" : "text-[var(--muted)]"}`}>{ingestionLabel(d)}</span>
                         <span className="shrink-0 rounded-md border border-[var(--line)] px-1.5 py-0.5 text-[11px] text-[var(--muted)]">{kind(d)}</span>
                         {confirmId === d.id ? (
                           <span className="flex shrink-0 items-center gap-1 text-xs">

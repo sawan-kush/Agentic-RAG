@@ -1,3 +1,11 @@
+# Web scraping and fetching
+aiohttp
+trafilatura
+lxml
+
+# Web search
+ddgs
+
 fastapi
 uvicorn[standard]
 python-multipart
@@ -12,3 +20,4 @@ llama-index-embeddings-google-genai
 llama-index-vector-stores-pinecone
 redis>=5.0.1
 python-docx
+sqlglot
