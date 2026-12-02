@@ -12,7 +12,7 @@ Event types (one JSON object per line):
 import asyncio, json, re, time
 from app import cache
 from app.config import llm, supabase, MODEL_SALT
-from app.agents.router import route_query, format_history
+from app.agents.router import route_query, format_history, is_chitchat
 from app.agents.retriever import retrieve
 from app.agents.verifier import verify
 from app.tools import settings as tool_settings, routing as tool_routing, orchestrator  # optional tools: all OFF unless enabled in .env
@@ -74,7 +74,7 @@ async def answer_cache_key(query: str, user_id: str, history: list[dict]) -> str
     convo = json.dumps([[m["role"], m["text"]] for m in history], ensure_ascii=False)
     # Include current SQL authorization in the key. If an account is removed from the allow-list,
     # it cannot receive a previously cached business-SQL answer.
-    return cache.key("ans", cache.digest(MODEL_SALT, user_id, version, str(tool_settings.sql_user_allowed(user_id)), 
+    return cache.key("ans", cache.digest(MODEL_SALT, "docs-first-v1", user_id, version, str(tool_settings.sql_user_allowed(user_id)), 
                                           " ".join(query.split()), convo))
 
 
@@ -131,6 +131,10 @@ async def _run_pipeline(query: str, user_id: str, history: list[dict]):
     except Exception as e:  # if the router fails, searching the documents is the safest default
         print(f"[router] failed: {type(e).__name__}: {e}")
         r = {"route": "vector", "reason": "router unavailable, searching your documents"}
+    # Documents first: the model may only answer without searching for plain chit-chat. If the LLM router chose
+    # "direct" for anything else, override it (regex check, no extra call) so the knowledge base is always searched.
+    if r.get("route") == "direct" and not is_chitchat(query):
+        r = {"route": "vector", "reason": "documents are searched first (router chose direct for a non-chit-chat question)"}
     yield trace("Router", f"{r['route']}: {r.get('reason', '')}", t)
 
     # ---- optional tools (SQL / Python / web / scrape). Only reached when one is enabled AND the router chose it. ----

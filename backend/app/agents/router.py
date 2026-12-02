@@ -28,21 +28,31 @@ def format_history(history: list[dict] | None, max_chars: int = 400) -> str:
     return "\n".join(lines)
 
 
+CHITCHAT = re.compile(
+    r"^\s*(hi+|hello+|hey+|yo|good\s+(morning|afternoon|evening|night)|thanks?( you)?|thank you|ok(ay)?|cool|great|bye|goodbye|"
+    r"who are you|what are you|what can you do|help)\b[\s\w?!.,']{0,40}$", re.I)
+
+
+def is_chitchat(query: str) -> bool:
+    """True only for greetings / thanks / questions about the assistant. Pure regex: no LLM call, no latency."""
+    return bool(CHITCHAT.match(query or ""))
+
+
 async def route_query(query: str, history: list[dict] | None = None) -> dict:
     convo = format_history(history)
     context = f"Recent conversation (use it to understand follow-up questions):\n{convo}\n\n" if convo else ""
     tools = tool_routing.menu()  # None unless an optional tool (SQL / Python / web) is switched on in .env
     if tools is None:  # exactly the original prompt, so Redis keys and behaviour are unchanged
         return await ask_json(f"""Classify the user's newest query.
-- "direct": chit-chat or general knowledge, no documents needed
+- "direct": ONLY greetings, thanks, or questions about the assistant itself (e.g. "hi", "thanks", "who are you"). Anything else is NOT direct.
 - "sql": asks about document metadata (counts, names, upload dates, sizes)
-- "vector": asks about the content of uploaded documents or photos, including what a picture shows (its scene, place, objects or people)
+- "vector": DEFAULT. Any question about a topic, person, event, concept or fact, even a general-knowledge one, because the user's uploaded documents must be searched first. Also anything about uploaded photos.
 {context}Query: "{query}"
 Return {{"route":"direct|sql|vector","reason":"<one sentence>"}}""")
     return await ask_json(f"""Classify the user's newest query.
-- "direct": chit-chat or general knowledge, no documents needed
+- "direct": ONLY greetings, thanks, or questions about the assistant itself (e.g. "hi", "thanks", "who are you"). Anything else is NOT direct.
 - "sql": asks about document metadata (counts, names, upload dates, sizes)
-- "vector": asks about the content of uploaded documents or photos, including what a picture shows (its scene, place, objects or people)
+- "vector": DEFAULT. Any question about a topic, person, event, concept or fact, even a general-knowledge one, because the user's uploaded documents must be searched first. Also anything about uploaded photos.
 {tools['lines']}
 {tools['rules']}
 {tools['today']}{context}Query: "{query}"
