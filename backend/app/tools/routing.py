@@ -36,7 +36,7 @@ def menu() -> dict | None:
     if "scrape" in routes:
         lines.append('- "scrape": the query contains a URL to read, summarise, crawl or save')
         keys.append('"index":true only if the user asks to save/add/index the page, "crawl":true only if they ask to crawl a whole site')
-    rules = ('Pick a tool route ONLY when the question truly needs it. Topic or knowledge questions that are not about live data go to "vector" (the user\'s documents are searched first); "direct" is only for greetings, thanks and questions about the assistant. '
+    rules = ('Pick a tool route ONLY when the question truly needs it. Calculations, maths problems, plots and data analysis ALWAYS go to "python"; live or current information goes to "web". Only topic or knowledge questions that fit no tool go to "vector" (the user\'s documents are searched first); "direct" is only for greetings, thanks and questions about the assistant. '
              'If several sources are needed together, also add "tools":[every route to use] ("vector" counts as a source and the list must include "route").')
     today = f"Today is {date.today().isoformat()}.\n" if "web" in routes else ""
     fmt = '{"route":"direct|sql|vector|' + "|".join(routes) + '","reason":"<one sentence>"}'

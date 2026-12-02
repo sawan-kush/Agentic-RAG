@@ -46,13 +46,13 @@ async def route_query(query: str, history: list[dict] | None = None) -> dict:
         return await ask_json(f"""Classify the user's newest query.
 - "direct": ONLY greetings, thanks, or questions about the assistant itself (e.g. "hi", "thanks", "who are you"). Anything else is NOT direct.
 - "sql": asks about document metadata (counts, names, upload dates, sizes)
-- "vector": DEFAULT. Any question about a topic, person, event, concept or fact, even a general-knowledge one, because the user's uploaded documents must be searched first. Also anything about uploaded photos.
+- "vector": DEFAULT for questions about a topic, person, event, concept or fact (even a general-knowledge one), because the user's uploaded documents must be searched first. Also anything about uploaded photos. Do NOT use "vector" when a more specific route listed below clearly fits.
 {context}Query: "{query}"
 Return {{"route":"direct|sql|vector","reason":"<one sentence>"}}""")
     return await ask_json(f"""Classify the user's newest query.
 - "direct": ONLY greetings, thanks, or questions about the assistant itself (e.g. "hi", "thanks", "who are you"). Anything else is NOT direct.
 - "sql": asks about document metadata (counts, names, upload dates, sizes)
-- "vector": DEFAULT. Any question about a topic, person, event, concept or fact, even a general-knowledge one, because the user's uploaded documents must be searched first. Also anything about uploaded photos.
+- "vector": DEFAULT for questions about a topic, person, event, concept or fact (even a general-knowledge one), because the user's uploaded documents must be searched first. Also anything about uploaded photos. Do NOT use "vector" when a more specific route listed below clearly fits.
 {tools['lines']}
 {tools['rules']}
 {tools['today']}{context}Query: "{query}"
