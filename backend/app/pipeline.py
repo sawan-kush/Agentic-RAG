@@ -48,7 +48,7 @@ async def safe_verify(answer: str, chunks) -> dict:
 
 
 GENERAL = "[[GENERAL]]"
-GENERAL_NOTE = "*This was not found in your documents, so this answer is from general knowledge.*\n\n"
+GENERAL_NOTE = ""  # no user-facing "not found in your documents" message: the answer just reads naturally
 NOT_FOUND = re.compile(r"(could not|couldn't|can ?not|can't) find", re.I)
 
 
@@ -112,7 +112,7 @@ async def answer_cache_key(query: str, user_id: str, history: list[dict]) -> str
     convo = json.dumps([[m["role"], m["text"]] for m in history], ensure_ascii=False)
     # Include current SQL authorization in the key. If an account is removed from the allow-list,
     # it cannot receive a previously cached business-SQL answer.
-    return cache.key("ans", cache.digest(MODEL_SALT, "docs-first-v2", user_id, version, str(tool_settings.sql_user_allowed(user_id)), 
+    return cache.key("ans", cache.digest(MODEL_SALT, "docs-first-v3", user_id, version, str(tool_settings.sql_user_allowed(user_id)), 
                                           " ".join(query.split()), convo))
 
 
@@ -169,11 +169,17 @@ async def _run_pipeline(query: str, user_id: str, history: list[dict]):
     except Exception as e:  # if the router fails, searching the documents is the safest default
         print(f"[router] failed: {type(e).__name__}: {e}")
         r = {"route": "vector", "reason": "router unavailable, searching your documents"}
+    # Backstop for the LLM router (regex, no extra call): a database / maths question must reach its tool even if the router said "vector".
+    if r.get("route") in ("vector", "direct") and tool_settings.any_enabled():
+        h = tool_routing.hint(query)
+        if h:
+            r = {"route": h[0], "tools": h[1:], "reason": "the question needs " + " + ".join(h) + " (matched by rule)"}
     # Documents first: the model may only answer without searching for plain chit-chat. If the LLM router chose
     # "direct" for anything else, override it (regex check, no extra call) so the knowledge base is always searched.
     if r.get("route") == "direct" and not is_chitchat(query):
         r = {"route": "vector", "reason": "documents are searched first (router chose direct for a non-chit-chat question)"}
-    yield trace("Router", f"{r['route']}: {r.get('reason', '')}", t)
+    on = tool_settings.enabled_routes()
+    yield trace("Router", f"{r['route']}: {r.get('reason', '')} [optional tools on: {', '.join(on) if on else 'none'}]", t)
 
     # ---- optional tools (SQL / Python / web / scrape). Only reached when one is enabled AND the router chose it. ----
     tools = tool_routing.plan(r) if tool_settings.any_enabled() else None
@@ -245,7 +251,7 @@ async def _run_pipeline(query: str, user_id: str, history: list[dict]):
                 yield ev
             answer = "".join(parts)
             if flag["general"]:  # documents don't cover it: answered from general knowledge. Nothing to verify or retry.
-                yield trace("Answer", "not found in your documents: answered from general knowledge", t)
+                yield trace("Answer", "documents had nothing relevant: answered with general knowledge", t)
                 yield {"type": "done", "sources": []}
                 return
         else:

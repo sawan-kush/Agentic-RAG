@@ -36,13 +36,45 @@ def menu() -> dict | None:
     if "scrape" in routes:
         lines.append('- "scrape": the query contains a URL to read, summarise, crawl or save')
         keys.append('"index":true only if the user asks to save/add/index the page, "crawl":true only if they ask to crawl a whole site')
-    rules = ('Pick a tool route ONLY when the question truly needs it. Calculations, maths problems, plots and data analysis ALWAYS go to "python"; live or current information goes to "web". Only topic or knowledge questions that fit no tool go to "vector" (the user\'s documents are searched first); "direct" is only for greetings, thanks and questions about the assistant. '
+    rules = ('Examples: "how many products did we sell last month" -> database; "what is 17 * 23" or "plot y = x^2" -> python; '
+             '"latest news" -> web; "tell me about the Indigo Revolt" -> vector. '
              'If several sources are needed together, also add "tools":[every route to use] ("vector" counts as a source and the list must include "route").')
     today = f"Today is {date.today().isoformat()}.\n" if "web" in routes else ""
     fmt = '{"route":"direct|sql|vector|' + "|".join(routes) + '","reason":"<one sentence>"}'
     if keys:
         fmt += " Optional extra keys: " + "; ".join(keys) + "."
     return {"lines": "\n".join(lines), "rules": rules, "today": today, "format": fmt}
+
+
+_MONTHS = r"(?:january|february|march|april|may|june|july|august|september|october|november|december)"
+_DB_EXPLICIT = re.compile(r"\b(sql|database|supabase|postgres(?:ql)?|my tables?)\b", re.I)
+_BIZ = re.compile(r"\b(sales?|sold|sell(?:ing)?|revenue|profit|orders?|customers?|clients?|invoices?|inventory|stock|purchases?|"
+                  r"transactions?|products?|employees?|payments?|expenses?|income|salar(?:y|ies))\b", re.I)
+_NOW = re.compile(r"\b(?:last|this|past|previous)\s+(?:week|month|quarter|year)\b|\b(?:today|yesterday)\b|\b(?:my|our)\b|"
+                  rf"\b{_MONTHS}\b(?!\s*,?\s*1\d{{3}}\b)", re.I)
+_DOC_WORDS = re.compile(r"\b(documents?|files?|pdfs?|uploads?|uploaded|photos?|images?|chapters?|books?)\b", re.I)
+_MATH_WORDS = re.compile(
+    r"\b(calculate|compute|evaluate|solve|simplify|integrate|integral|derivative|differentiate|factorial|sqrt|square root|logarithm|"
+    r"sine|cosine|tangent|matrix|determinant|eigen\w*|standard deviation|variance|median|permutations?|combinations?|fibonacci|"
+    r"primes?|gcd|lcm|histogram|scatter plot|bar chart|pie chart|line chart|"
+    r"sum of (?:the )?first|plot(?!\s+of)\b|(?:draw|make|create|generate|show)(?: me)? (?:a |an )?(?:chart|graph|plot)|"
+    r"(?:write|give|generate|create)(?: me)?(?: a| an)? (?:python|code|script|program))\b", re.I)
+_MATH_EXPR = re.compile(r"\d\s*[+*/^\u00d7\u00f7]\s*\d|\b(?:what(?:'s| is)|whats|find|calc)\s*\(?\d[\d\s.+\-*/^\u00d7\u00f7()%]*\d", re.I)
+
+
+def hint(query: str) -> list[str] | None:
+    """Zero-latency backstop for the LLM router (a regex, no model call). Only called when the router answered \"vector\" or
+    \"direct\". Returns the tool routes to use (first one = main route) when the question clearly needs an ENABLED tool, else None."""
+    on = set(S.enabled_routes())
+    q = query or ""
+    found = []
+    if "database" in on and not _DOC_WORDS.search(q):
+        tables = [t for t in S.SQL_ALLOWED_TABLES if t not in ("documents", "conversations") and re.search(rf"\b{re.escape(t)}\b", q, re.I)]
+        if _DB_EXPLICIT.search(q) or tables or (_BIZ.search(q) and _NOW.search(q)):
+            found.append("database")
+    if "python" in on and (_MATH_WORDS.search(q) or _MATH_EXPR.search(q)):
+        found.append("python")
+    return found or None
 
 
 def plan(r: dict) -> list[str] | None:

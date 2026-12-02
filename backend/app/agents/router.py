@@ -42,18 +42,24 @@ async def route_query(query: str, history: list[dict] | None = None) -> dict:
     convo = format_history(history)
     context = f"Recent conversation (use it to understand follow-up questions):\n{convo}\n\n" if convo else ""
     tools = tool_routing.menu()  # None unless an optional tool (SQL / Python / web) is switched on in .env
-    if tools is None:  # exactly the original prompt, so Redis keys and behaviour are unchanged
+    direct = '- "direct": ONLY greetings, thanks, or questions about the assistant itself (e.g. "hi", "thanks", "who are you"). Anything else is NOT direct.'
+    sql = '- "sql": asks about document metadata (counts, names, upload dates, sizes of the uploaded files)'
+    vector = ('- "vector": everything else that is a question about a topic, person, event, concept or fact, or about the content of the '
+              'uploaded documents or photos (the user\'s documents are searched first, even for general-knowledge questions)')
+    if tools is None:  # no optional tool enabled
         return await ask_json(f"""Classify the user's newest query.
-- "direct": ONLY greetings, thanks, or questions about the assistant itself (e.g. "hi", "thanks", "who are you"). Anything else is NOT direct.
-- "sql": asks about document metadata (counts, names, upload dates, sizes)
-- "vector": DEFAULT for questions about a topic, person, event, concept or fact (even a general-knowledge one), because the user's uploaded documents must be searched first. Also anything about uploaded photos. Do NOT use "vector" when a more specific route listed below clearly fits.
+{direct}
+{sql}
+{vector}
 {context}Query: "{query}"
 Return {{"route":"direct|sql|vector","reason":"<one sentence>"}}""")
-    return await ask_json(f"""Classify the user's newest query.
-- "direct": ONLY greetings, thanks, or questions about the assistant itself (e.g. "hi", "thanks", "who are you"). Anything else is NOT direct.
-- "sql": asks about document metadata (counts, names, upload dates, sizes)
-- "vector": DEFAULT for questions about a topic, person, event, concept or fact (even a general-knowledge one), because the user's uploaded documents must be searched first. Also anything about uploaded photos. Do NOT use "vector" when a more specific route listed below clearly fits.
+    # Tool routes come BEFORE "vector" and the prompt says the most specific route wins, so a database / maths / live-data
+    # question is never swallowed by the catch-all "vector" route.
+    return await ask_json(f"""Classify the user's newest query. Choose the MOST SPECIFIC route that fits; use "vector" only when no other route fits.
+{direct}
+{sql}
 {tools['lines']}
+{vector}
 {tools['rules']}
 {tools['today']}{context}Query: "{query}"
 Return {tools['format']}""")
