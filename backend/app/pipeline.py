@@ -47,6 +47,42 @@ async def safe_verify(answer: str, chunks) -> dict:
         return {"grounded": False, "unsupported": [], "failed": True}
 
 
+GENERAL = "[[GENERAL]]"
+GENERAL_NOTE = "*This was not found in your documents, so this answer is from general knowledge.*\n\n"
+NOT_FOUND = re.compile(r"(could not|couldn't|can ?not|can't) find", re.I)
+
+
+async def stream_docs_first(prompt: str, parts: list[str], flag: dict):
+    """Streams the answer. If the model's first words are the marker [[GENERAL]] (the documents don't cover the question),
+    the marker is replaced by a short note and flag['general'] is set. Normal answers stream straight through; only a first
+    chunk that might still turn into the marker is held back for a moment."""
+    head, decided = "", False
+    async for kind, piece in llm.astream(prompt):
+        if kind == "reset":
+            parts.clear(); head, decided = "", False; flag["general"] = False
+            yield {"type": "replace", "text": ""}
+            continue
+        if decided:
+            parts.append(piece)
+            yield {"type": "token", "text": piece}
+            continue
+        head += piece
+        probe = head.lstrip()
+        if len(probe) < len(GENERAL) and GENERAL.startswith(probe):
+            continue  # could still be the marker: wait for more
+        decided = True
+        if probe.startswith(GENERAL):
+            flag["general"] = True
+            text = GENERAL_NOTE + probe[len(GENERAL):].lstrip()
+        else:
+            text = head
+        parts.append(text)
+        yield {"type": "token", "text": text}
+    if not decided and head:
+        parts.append(head)
+        yield {"type": "token", "text": head}
+
+
 IMAGE_FILE = re.compile(r"\.(png|jpe?g|webp|heic|heif)$", re.I)
 PHOTO_NOTE = ("Some context items are AI descriptions of the user's uploaded photos and images, written from what the picture "
               "shows. Treat them as the contents of the photo and answer questions about the photo from them (the scene, place, "
@@ -58,7 +94,9 @@ def answer_prompt(query: str, chunks, hist_text: str) -> str:
     ctx = "\n\n".join(f"[{i}] ({c.file_name}) {c.text}" for i, c in enumerate(chunks))
     convo = f"Conversation so far (only to understand the question):\n{hist_text}\n\n" if hist_text else ""
     photos = PHOTO_NOTE if any(IMAGE_FILE.search(c.file_name) for c in chunks) else ""  # only when an image is involved
-    return (f"Answer ONLY from the context. If it is not there, say you could not find it.\n\n"
+    return (f"Answer from the context below whenever it covers the question, using only facts from it. "
+            f"If the context does NOT contain the answer, begin your reply with exactly {GENERAL} and then answer the question "
+            f"from your own knowledge instead. Never make up facts about the user's documents.\n\n"
             f"{photos}{convo}Context:\n{ctx}\n\nQuestion: {query}")
 
 
@@ -74,7 +112,7 @@ async def answer_cache_key(query: str, user_id: str, history: list[dict]) -> str
     convo = json.dumps([[m["role"], m["text"]] for m in history], ensure_ascii=False)
     # Include current SQL authorization in the key. If an account is removed from the allow-list,
     # it cannot receive a previously cached business-SQL answer.
-    return cache.key("ans", cache.digest(MODEL_SALT, "docs-first-v1", user_id, version, str(tool_settings.sql_user_allowed(user_id)), 
+    return cache.key("ans", cache.digest(MODEL_SALT, "docs-first-v2", user_id, version, str(tool_settings.sql_user_allowed(user_id)), 
                                           " ".join(query.split()), convo))
 
 
@@ -202,13 +240,27 @@ async def _run_pipeline(query: str, user_id: str, history: list[dict]):
         if attempt == 0:
             # First try: the user watches the draft appear word by word.
             parts: list[str] = []
-            async for ev in stream_llm(prompt, parts):
+            flag = {"general": False}
+            async for ev in stream_docs_first(prompt, parts, flag):
                 yield ev
             answer = "".join(parts)
+            if flag["general"]:  # documents don't cover it: answered from general knowledge. Nothing to verify or retry.
+                yield trace("Answer", "not found in your documents: answered from general knowledge", t)
+                yield {"type": "done", "sources": []}
+                return
         else:
             # Retry: generate quietly. The user already has a draft on screen, and we only
             # swap it out (with a `replace` event) once the new answer has been checked.
             answer = (await llm.acomplete(prompt)).text
+            if answer.lstrip().startswith(GENERAL):
+                yield {"type": "replace", "text": GENERAL_NOTE + answer.lstrip()[len(GENERAL):].lstrip()}
+                yield {"type": "done", "sources": []}
+                return
+
+        # A short "could not find it" reply makes no factual claims: verifying it and retrying only wastes time.
+        if len(answer) < 200 and NOT_FOUND.search(answer):
+            yield trace("Verifier", "skipped: no factual claims to check", time.perf_counter())
+            break
 
         t = time.perf_counter()
         v = await safe_verify(answer, chunks)
