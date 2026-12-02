@@ -14,7 +14,13 @@ from app.cached_embedding import CachedEmbedding
 load_dotenv()  # must run before the clients below read the environment
 
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash-lite")
-GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
+GROQ_MODEL = (
+    os.getenv("GROQ_MODEL", "").strip()
+    or "openai/gpt-oss-120b"
+)
+
+print(f"[llm-config] Gemini model: {GEMINI_MODEL}")
+print(f"[llm-config] Groq fallback model: {GROQ_MODEL}")
 EMBED_MODEL = os.getenv("EMBED_MODEL", "gemini-embedding-001")
 EMBED_DIM = 1536  # must match the Pinecone index dimension
 # Part of every Redis cache key, so changing a model in .env can never serve answers made by the old one.
