@@ -1,4 +1,10 @@
-"""Orchestrates the 3 agents. Yields events that main.py streams to the browser.
+"""Building blocks of the pipeline + the public entry point `run_pipeline`.
+
+Since the LangGraph integration the ORCHESTRATION (which step runs next, retries, parallel tools, caching) lives in the
+graph (app/graph/); this module keeps the reusable pieces the graph nodes call: routing decision, prompts, streaming
+helpers, verifier wrapper, cache key. `run_pipeline` / `_run_pipeline` are thin wrappers that run the graph.
+
+Yields events that main.py streams to the browser.
 
 Event types (one JSON object per line):
   trace     {"agent","detail","ms"}      what each agent did (shown as the agent trace)
@@ -7,7 +13,7 @@ Event types (one JSON object per line):
   verified  {"grounded","unsupported"}   result of the verifier (only for document answers)
   artifacts {"items"}                    files / charts made by the Python tool (shown right away)
   done      {"sources"}                  always the last event
-(Events whose type starts with "_" are internal: run_pipeline consumes them and they never reach the browser.)
+(Events whose type starts with "_" are internal to the building blocks and never reach the browser.)
 """
 import asyncio, json, re, time
 from app import cache
@@ -18,6 +24,7 @@ from app.agents.verifier import verify
 from app.tools import settings as tool_settings, routing as tool_routing, orchestrator  # optional tools: all OFF unless enabled in .env
 
 MAX_RETRIES = 1
+RETRY_TOP_K = 12  # the verifier retry widens the search to this many chunks
 ROUTES = {"direct", "sql", "vector"}
 
 
@@ -116,52 +123,21 @@ async def answer_cache_key(query: str, user_id: str, history: list[dict]) -> str
                                           " ".join(query.split()), convo))
 
 
-async def run_pipeline(query: str, user_id: str, history: list[dict] | None = None):
-    """Public entry point (same events as before). A repeated question is answered from Redis; anything
-    else runs the real pipeline below and, if the result is complete and trustworthy, is stored."""
-    history = history or []
-    t = time.perf_counter()
-    key = await answer_cache_key(query, user_id, history)
-    hit = await cache.aget_json(key) if key else None
-    if isinstance(hit, dict) and "text" in hit and "sources" in hit:  # anything else counts as a miss
-        yield trace("Cache", "answer served from Redis", t)
-        yield {"type": "token", "text": hit["text"]}
-        if hit.get("verified"):
-            yield {"type": "verified", **hit["verified"]}
-        yield {"type": "done", "sources": hit["sources"]}
-        return
-
-    parts: list[str] = []
-    verified, used_sql, meta = None, False, {}
-    async for ev in _run_pipeline(query, user_id, history):
-        if ev["type"] == "_meta":  # internal: how long an answer built on live tool data may be cached
-            meta = ev
-            continue
-        if ev["type"] == "token":
-            parts.append(ev["text"])
-        elif ev["type"] == "replace":
-            parts = [ev["text"]]
-        elif ev["type"] == "verified":
-            verified = {"grounded": ev["grounded"], "unsupported": ev["unsupported"]}
-        elif ev["type"] == "trace" and ev["agent"] == "Metadata query":
-            used_sql = True
-        elif ev["type"] == "done":
-            text = "".join(parts)
-            # Store before `done` goes out. Never store an empty answer, or an answer the verifier could
-            # not confirm (a retry might do better). direct/sql answers have no verifier (verified is None).
-            # A tool that failed, or whose data must always be fresh (ttl 0), is never cached either.
-            if key and text.strip() and not meta.get("nocache") and (verified is None or verified["grounded"]):
-                ttl = min(cache.ANSWER_TTL, SQL_ANSWER_TTL) if used_sql else cache.ANSWER_TTL
-                if meta.get("ttl") is not None:  # live data (database / web) is kept for minutes, not an hour
-                    ttl = min(ttl, meta["ttl"])
-                await cache.aset_json(key, {"text": text, "sources": ev["sources"], "verified": verified}, ttl)
-        yield ev
+def doc_sources(chunks) -> list[dict]:
+    """The source chips under a document answer: one per document, in retrieval order."""
+    return list({c.doc_id: {"docId": c.doc_id, "fileName": c.file_name} for c in chunks}.values())
 
 
-async def _run_pipeline(query: str, user_id: str, history: list[dict]):
-    hist_text = format_history(history)
+def cache_ttl(used_sql: bool, meta: dict) -> int:
+    """How long (seconds) a finished answer may stay in the Redis answer cache."""
+    ttl = min(cache.ANSWER_TTL, SQL_ANSWER_TTL) if used_sql else cache.ANSWER_TTL
+    if meta.get("ttl") is not None:  # live data (database / web) is kept for minutes, not an hour
+        ttl = min(ttl, meta["ttl"])
+    return ttl
 
-    t = time.perf_counter()
+
+async def decide_route(query: str, history: list[dict]) -> dict:
+    """The routing decision: LLM router (one cached call) -> regex backstop for tools -> documents-first override."""
     try:
         r = await route_query(query, history)
         if r.get("route") not in ROUTES | set(tool_settings.enabled_routes()):
@@ -178,112 +154,20 @@ async def _run_pipeline(query: str, user_id: str, history: list[dict]):
     # "direct" for anything else, override it (regex check, no extra call) so the knowledge base is always searched.
     if r.get("route") == "direct" and not is_chitchat(query):
         r = {"route": "vector", "reason": "documents are searched first (router chose direct for a non-chit-chat question)"}
-    on = tool_settings.enabled_routes()
-    yield trace("Router", f"{r['route']}: {r.get('reason', '')} [optional tools on: {', '.join(on) if on else 'none'}]", t)
+    return r
 
-    # ---- optional tools (SQL / Python / web / scrape). Only reached when one is enabled AND the router chose it. ----
-    tools = tool_routing.plan(r) if tool_settings.any_enabled() else None
 
-    # Business Text-to-SQL authorization. user_id comes from main.current_user(), which
-    # verifies the Supabase JWT; never trust a UID supplied in the chat request.
-    # Deny before the SQL tool is invoked, so no schema lookup or SQL query is executed.
-    if tools and "database" in tools and not tool_settings.sql_user_allowed(user_id):
-        yield trace("SQL access", "denied: this account is not authorized to use business SQL", time.perf_counter())
-        yield {"type": "token", "text": (
-            "Access denied. You don't have permission to access the business SQL database. "
-            "Please contact the account owner to request access."
-        )}
-        yield {"type": "_meta", "ttl": 0, "nocache": True}
-        yield {"type": "done", "sources": []}
-        return
+async def run_pipeline(query: str, user_id: str, history: list[dict] | None = None):
+    """Public entry point (same events as before; used by main.py and voice.py). Runs the LangGraph graph in
+    app/graph/: a repeated question is answered from Redis, anything else runs the graph and, if the result is
+    complete and trustworthy, is stored."""
+    from app.graph.runner import run_graph  # imported here: the graph imports this module for its building blocks
+    async for ev in run_graph(query, user_id, history, use_cache=True):
+        yield ev
 
-    if tools:
-        async for ev in orchestrator.run_tools(tool_routing.ordered(tools), r, query, user_id, history, hist_text, retrieve, stream_llm):
-            yield ev
-        return
 
-    if r["route"] == "direct":
-        prompt = f"Conversation so far:\n{hist_text}\n\nReply to the latest user message: {query}" if hist_text else query
-        if tool_settings.WEB_SEARCH_ENABLED:
-            # Gemini answers from its own knowledge FIRST. Only if it says it can't ("[[NEED_WEB]]") do we search the web.
-            # The tokens stream exactly as before; only a first chunk that might still be the marker is held for a moment.
-            need_web, parts = False, []
-            async for ev in orchestrator.stream_direct(orchestrator.DIRECT_NOTE + prompt, parts, lambda p: llm.astream(p)):
-                if ev["type"] == "_need_web":
-                    need_web = True  # (no break: the generator ends by itself and closes the model stream)
-                    continue
-                yield ev
-            if need_web:
-                yield trace("Router", "the model needs live data: searching the web", time.perf_counter())
-                async for ev in orchestrator.run_tools(["web"], {"search_query": None}, query, user_id, history, hist_text, retrieve, stream_llm):
-                    yield ev
-                return
-        else:
-            async for ev in stream_llm(prompt, []):
-                yield ev
-        yield {"type": "done", "sources": []}
-        return
-
-    if r["route"] == "sql":
-        t = time.perf_counter()
-        # The model never writes SQL: we run a fixed query scoped to this user.
-        rows = await asyncio.to_thread(lambda: supabase.table("documents")
-            .select("file_name,created_at,chunk_count,size_bytes").eq("user_id", user_id).execute().data)
-        yield trace("Metadata query", f"{len(rows)} rows", t)
-        async for ev in stream_llm(f"Answer using this document list only:\n{rows}\n\nQ: {query}", []):
-            yield ev
-        yield {"type": "done", "sources": []}
-        return
-
-    # ---- vector route: retrieve -> stream a draft -> verify -> (maybe) retry once ----
-    top_k, chunks, answer = 5, [], ""
-    for attempt in range(MAX_RETRIES + 1):
-        t = time.perf_counter()
-        chunks, subs = await retrieve(query, user_id, top_k, history)
-        yield trace("Retriever", f"{len(chunks)} chunks (hybrid), top-k {top_k}, {len(subs)} sub-queries", t)
-        prompt = answer_prompt(query, chunks, hist_text)
-
-        if attempt == 0:
-            # First try: the user watches the draft appear word by word.
-            parts: list[str] = []
-            flag = {"general": False}
-            async for ev in stream_docs_first(prompt, parts, flag):
-                yield ev
-            answer = "".join(parts)
-            if flag["general"]:  # documents don't cover it: answered from general knowledge. Nothing to verify or retry.
-                yield trace("Answer", "documents had nothing relevant: answered with general knowledge", t)
-                yield {"type": "done", "sources": []}
-                return
-        else:
-            # Retry: generate quietly. The user already has a draft on screen, and we only
-            # swap it out (with a `replace` event) once the new answer has been checked.
-            answer = (await llm.acomplete(prompt)).text
-            if answer.lstrip().startswith(GENERAL):
-                yield {"type": "replace", "text": GENERAL_NOTE + answer.lstrip()[len(GENERAL):].lstrip()}
-                yield {"type": "done", "sources": []}
-                return
-
-        # A short "could not find it" reply makes no factual claims: verifying it and retrying only wastes time.
-        if len(answer) < 200 and NOT_FOUND.search(answer):
-            yield trace("Verifier", "skipped: no factual claims to check", time.perf_counter())
-            break
-
-        t = time.perf_counter()
-        v = await safe_verify(answer, chunks)
-        if v["failed"]:
-            detail = "check failed, answer not verified"
-        else:
-            detail = "grounded" if v["grounded"] else f"ungrounded: {len(v['unsupported'])} claims"
-        yield trace("Verifier", detail, t)
-
-        if not v["grounded"] and not v["failed"] and attempt < MAX_RETRIES:
-            top_k = 12  # widen the search and try once more
-            continue
-
-        if attempt > 0:  # the draft is being corrected: overwrite it with the re-checked answer
-            yield {"type": "replace", "text": answer}
-        yield {"type": "verified", "grounded": v["grounded"], "unsupported": len(v["unsupported"])}
-        break
-
-    sources = list({c.doc_id: {"docId": c.doc_id, "fileName": c.file_name} for c in chunks}.values())
-    yield {"type": "done", "sources": sources}
+async def _run_pipeline(query: str, user_id: str, history: list[dict]):
+    """The same graph WITHOUT the Redis answer cache (kept for tests/bench_latency.py, which times the pipeline itself)."""
+    from app.graph.runner import run_graph
+    async for ev in run_graph(query, user_id, history, use_cache=False):
+        yield ev

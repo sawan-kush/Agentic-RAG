@@ -55,7 +55,7 @@ def llm(monkeypatch):
     monkeypatch.setattr(pipeline, "llm", fake)
     monkeypatch.setattr(router, "llm", fake)
 
-    async def fake_retrieve(query, user_id, top_k=5, history=None):
+    async def fake_retrieve(query, user_id, top_k=5, history=None, queries=None):
         return [Chunk("Refunds take 30 days.", "d1", "policy.pdf", 0.9)], [query]
     monkeypatch.setattr(pipeline, "retrieve", fake_retrieve)
 

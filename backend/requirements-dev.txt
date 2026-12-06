@@ -2,3 +2,6 @@
 pytest
 fakeredis
 httpx
+
+# LangGraph Studio dev server (run `langgraph dev` from the studio/ folder). Development only: not in the image.
+langgraph-cli[inmem]>=0.4

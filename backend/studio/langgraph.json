@@ -1,0 +1,9 @@
+{
+  "$schema": "https://langgra.ph/schema.json",
+  "dependencies": [".."],
+  "graphs": {
+    "cognix": "./graph_entry.py:graph"
+  },
+  "env": "./.env",
+  "python_version": "3.12"
+}

@@ -52,6 +52,7 @@ _BIZ = re.compile(r"\b(sales?|sold|sell(?:ing)?|revenue|profit|orders?|customers
                   r"transactions?|products?|employees?|payments?|expenses?|income|salar(?:y|ies))\b", re.I)
 _NOW = re.compile(r"\b(?:last|this|past|previous)\s+(?:week|month|quarter|year)\b|\b(?:today|yesterday)\b|\b(?:my|our)\b|"
                   rf"\b{_MONTHS}\b(?!\s*,?\s*1\d{{3}}\b)", re.I)
+_PRICE = re.compile(r"\b(prices?|pricing|costs?|mrp|in stock|stock level)\b", re.I)
 _DOC_WORDS = re.compile(r"\b(documents?|files?|pdfs?|uploads?|uploaded|photos?|images?|chapters?|books?)\b", re.I)
 _MATH_WORDS = re.compile(
     r"\b(calculate|compute|evaluate|solve|simplify|integrate|integral|derivative|differentiate|factorial|sqrt|square root|logarithm|"
@@ -72,6 +73,8 @@ def hint(query: str) -> list[str] | None:
         tables = [t for t in S.SQL_ALLOWED_TABLES if t not in ("documents", "conversations") and re.search(rf"\b{re.escape(t)}\b", q, re.I)]
         if _DB_EXPLICIT.search(q) or tables or (_BIZ.search(q) and _NOW.search(q)):
             found.append("database")
+        elif _PRICE.search(q):
+            found += ["database", "vector"]  # a price / stock question may be in the database OR the documents: ask both, in parallel
     if "python" in on and (_MATH_WORDS.search(q) or _MATH_EXPR.search(q)):
         found.append("python")
     return found or None

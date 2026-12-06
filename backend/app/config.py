@@ -71,7 +71,7 @@ class FallbackLLM:
                 raise ValueError("empty Gemini response")
             return Reply(r.text)
         except Exception as e:
-            print(f"[llm] Gemini failed ({type(e).__name__}), falling back to Groq")
+            print(f"[llm] Gemini failed ({type(e).__name__}: {str(e)[:300]}), falling back to Groq")
             r = await self.groq.chat.completions.create(
                 model=GROQ_MODEL, temperature=0,
                 messages=[{"role": "user", "content": prompt}])
@@ -98,7 +98,7 @@ class FallbackLLM:
                 raise ValueError("empty Gemini response")
             return  # Gemini finished normally
         except Exception as e:
-            print(f"[llm] Gemini stream failed ({type(e).__name__}), falling back to Groq")
+            print(f"[llm] Gemini stream failed ({type(e).__name__}: {str(e)[:300]}), falling back to Groq")
             if sent_any:
                 yield ("reset", "")  # tell the caller to clear the partial answer
 

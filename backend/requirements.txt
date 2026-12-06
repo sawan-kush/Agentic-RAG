@@ -21,3 +21,6 @@ llama-index-vector-stores-pinecone
 redis>=5.0.1
 python-docx
 sqlglot
+
+# LangGraph orchestrates the pipeline (app/graph/). Used in-process as a library: no extra server in production.
+langgraph>=1.0,<2

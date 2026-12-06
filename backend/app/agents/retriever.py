@@ -107,8 +107,11 @@ async def make_queries(query: str, history: list[dict] | None) -> list[str]:
         return [query]
 
 
-async def retrieve(query: str, user_id: str, top_k: int = 5, history: list[dict] | None = None):
-    queries = await make_queries(query, history)
+async def retrieve(query: str, user_id: str, top_k: int = 5, history: list[dict] | None = None,
+                   queries: list[str] | None = None):
+    """`queries` lets a caller that already rewrote the question (the LangGraph `rewrite_query` node) pass the
+    sub-queries in, so the rewrite LLM call is not repeated (e.g. on the verifier's wider retry)."""
+    queries = queries or await make_queries(query, history)
 
     try:
         completed_doc_ids = await asyncio.to_thread(_completed_document_ids, user_id)

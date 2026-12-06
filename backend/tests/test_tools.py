@@ -62,7 +62,7 @@ def fake(monkeypatch):
     monkeypatch.setattr(pipeline, "llm", f)
     monkeypatch.setattr(router, "llm", f)
 
-    async def fake_retrieve(query, user_id, top_k=5, history=None):
+    async def fake_retrieve(query, user_id, top_k=5, history=None, queries=None):
         from app.agents.retriever import Chunk
         return [Chunk("Refunds take 30 days.", "d1", "policy.pdf", 0.9)], [query]
     monkeypatch.setattr(pipeline, "retrieve", fake_retrieve)

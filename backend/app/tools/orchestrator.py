@@ -117,34 +117,61 @@ def final_prompt(query: str, hist_text: str, results: list[ToolResult]) -> str:
     return f"{RULES}{convo}{body}{issues}\n\nQuestion: {query}"
 
 
+# ------------------------------------------------------------------ the stages (shared by run_tools and the LangGraph nodes)
+ORDER = {name: i for i, name in enumerate(("vector", "database", "web", "scrape", "python"))}
+
+
+async def run_stage1_tool(name: str, query: str, user_id: str, history, plan: dict, retrieve_fn) -> ToolResult:
+    """Runs ONE stage-1 tool (vector / database / web / scrape) safely. Used by run_tools (asyncio.gather) and by the
+    parallel tool nodes of the LangGraph graph, so there is a single implementation of what each tool does."""
+    from app.tools import sql_tool, web_tool  # imported on first use: nothing is loaded for normal chats
+    if name == "vector":
+        return await _safe("vector", lambda: gather_vector(query, user_id, history, retrieve_fn), user_id)
+    if name == "database":
+        return await _safe("database", lambda: sql_tool.gather_database(query, user_id, history), user_id)
+    if name == "web":
+        sq = plan.get("search_query") if isinstance(plan.get("search_query"), str) else None
+        return await _safe("web", lambda: web_tool.gather_web(query, sq), user_id)
+    if name == "scrape":
+        urls = extract_urls(query)
+        if urls:
+            return await _safe("scrape", lambda: web_tool.gather_scrape(urls, user_id, bool(plan.get("index")), bool(plan.get("crawl"))), user_id)
+        return await _safe("scrape", _no_url, user_id)
+    raise ValueError(f"unknown stage-1 tool {name!r}")
+
+
+async def run_python_stage(results: list[ToolResult], query: str, user_id: str, history) -> ToolResult:
+    """Stage 2: the Python sandbox runs after stage 1 because it may need the database rows or the facts found."""
+    from app.tools import python_tool
+    rows = next((r.data for r in results if r.name == "database" and not r.error and r.data), None)
+    extra = "\n\n".join(r.context for r in results if r.context and r.name != "database")
+    return await _safe("python", lambda: python_tool.gather_python(query, user_id, history, rows, extra), user_id)
+
+
+def sort_results(results: list[ToolResult]) -> list[ToolResult]:
+    return sorted(results, key=lambda r: ORDER[r.name])
+
+
+def results_meta(results: list[ToolResult]) -> dict:
+    """How long an answer built on these results may be cached (ttl seconds), or that it must not be (nocache)."""
+    ttls = [r.ttl for r in results if r.ttl is not None]
+    return {"ttl": min(ttls) if ttls else None, "nocache": any(r.error for r in results) or (0 in ttls)}
+
+
+def results_sources(results: list[ToolResult]) -> list[dict]:
+    return [s for r in results for s in r.sources]
+
+
 # ------------------------------------------------------------------ the route
 async def run_tools(tools: list[str], plan: dict, query: str, user_id: str, history, hist_text: str, retrieve_fn, stream_llm):
     """Async generator of pipeline events (trace, artifacts, token ..., _meta, done)."""
-    from app.tools import sql_tool, web_tool, python_tool  # imported on first use: nothing is loaded for normal chats
-
-    stage1: list = []
-    if "vector" in tools:
-        stage1.append(_safe("vector", lambda: gather_vector(query, user_id, history, retrieve_fn), user_id))
-    if "database" in tools:
-        stage1.append(_safe("database", lambda: sql_tool.gather_database(query, user_id, history), user_id))
-    if "web" in tools:
-        sq = plan.get("search_query") if isinstance(plan.get("search_query"), str) else None
-        stage1.append(_safe("web", lambda: web_tool.gather_web(query, sq), user_id))
-    if "scrape" in tools:
-        urls = extract_urls(query)
-        if urls:
-            stage1.append(_safe("scrape", lambda: web_tool.gather_scrape(urls, user_id, bool(plan.get("index")), bool(plan.get("crawl"))), user_id))
-        else:
-            stage1.append(_safe("scrape", _no_url, user_id))
+    stage1 = [run_stage1_tool(n, query, user_id, history, plan, retrieve_fn) for n in STAGE_ONE if n in tools]
     results: list[ToolResult] = list(await asyncio.gather(*stage1)) if stage1 else []
 
     if "python" in tools:
-        rows = next((r.data for r in results if r.name == "database" and not r.error and r.data), None)
-        extra = "\n\n".join(r.context for r in results if r.context and r.name != "database")
-        results.append(await _safe("python", lambda: python_tool.gather_python(query, user_id, history, rows, extra), user_id))
+        results.append(await run_python_stage(results, query, user_id, history))
 
-    order = {name: i for i, name in enumerate(("vector", "database", "web", "scrape", "python"))}
-    results.sort(key=lambda r: order[r.name])
+    results = sort_results(results)
     for r in results:
         for tr in r.traces:
             yield {"type": "trace", **tr}
@@ -156,10 +183,8 @@ async def run_tools(tools: list[str], plan: dict, query: str, user_id: str, hist
     async for ev in stream_llm(final_prompt(query, hist_text, results), parts):
         yield ev
 
-    ttls = [r.ttl for r in results if r.ttl is not None]
-    yield {"type": "_meta", "ttl": min(ttls) if ttls else None, "nocache": any(r.error for r in results) or (0 in ttls)}
-    sources = [s for r in results for s in r.sources]
-    yield {"type": "done", "sources": sources}
+    yield {"type": "_meta", **results_meta(results)}
+    yield {"type": "done", "sources": results_sources(results)}
 
 
 async def _no_url() -> ToolResult:

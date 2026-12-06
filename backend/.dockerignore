@@ -16,3 +16,8 @@ pytest.ini
 requirements-dev.txt
 Dockerfile
 .dockerignore
+
+# LangGraph Studio is a development tool: its config, entry point and local data never ship
+studio/
+.langgraph_api/
+scripts/

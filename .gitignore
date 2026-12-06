@@ -6,3 +6,5 @@ __pycache__/
 node_modules/
 .next/
 .pytest_cache/
+# LangGraph dev server local data (studio/.env is already covered by .env above)
+.langgraph_api/
