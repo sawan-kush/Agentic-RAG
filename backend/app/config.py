@@ -13,7 +13,7 @@ from app.cached_embedding import CachedEmbedding
 
 load_dotenv()  # must run before the clients below read the environment
 
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash-lite")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 GROQ_MODEL = (
     os.getenv("GROQ_MODEL", "").strip()
     or "openai/gpt-oss-120b"
