@@ -1,59 +1,124 @@
-@tailwind base; @tailwind components; @tailwind utilities;
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 
-/* ───────── Cognix design tokens (light theme) ─────────
-   Palette comes from the logo: warm off-white paper, near-black ink, one crimson accent.
-   Yellow and blue are used sparingly. Token names are shared by every page. */
+/* Cognix design tokens. Components consume these tokens so both themes stay consistent. */
 :root {
   color-scheme: light;
-  --bg: #faf8f5;          /* page / main workspace */
-  --sidebar: #f4f1ec;     /* sidebar, a half-step deeper than the page */
-  --panel: #ffffff;       /* cards, inputs */
-  --panel-2: #ffffff;     /* raised surfaces: query bar */
-  --tint: #f1ede6;        /* soft filled areas */
+  --bg: #faf8f5;
+  --sidebar: #f4f1ec;
+  --panel: #ffffff;
+  --panel-2: #ffffff;
+  --tint: #f1ede6;
   --line: #e6e0d6;
   --line-soft: #eee9e1;
   --line-strong: #d6cfc3;
   --ink: #17140f;
-  --ink-2: #3b362e;       /* long-form reading text */
+  --ink-2: #3b362e;
   --muted: #6b655c;
   --faint: #9a938a;
-  --red: #b03050;         /* Cognix crimson (accent) */
+  --red: #b03050;
   --red-hover: #962744;
   --red-soft: rgba(176, 48, 80, .08);
   --red-ring: rgba(176, 48, 80, .30);
   --blue: #3d86b3;
   --yellow: #e2b93b;
-  --hover: rgba(23, 20, 15, .045);     /* hover / subtle fills */
-  --hover-2: rgba(23, 20, 15, .07);    /* active / selected fills */
+  --hover: rgba(23, 20, 15, .045);
+  --hover-2: rgba(23, 20, 15, .07);
   --shadow-sm: 0 1px 2px rgba(23, 20, 15, .05), 0 1px 1px rgba(23, 20, 15, .03);
   --shadow-md: 0 8px 30px -12px rgba(23, 20, 15, .18);
+  --header-bg: rgba(250, 248, 245, .88);
+  --brand-gradient: linear-gradient(140deg, #e8f0f6 0%, #f3efe4 100%);
+  --button-bg: #17140f;
+  --button-fg: #ffffff;
+  --button-hover: #2c271f;
+  --preview-bg: #ffffff;
+  --scroll-thumb: #d6cfc3;
+  --scroll-thumb-hover: #c4bcae;
+  --danger: #b4233f;
+  --danger-bg: #fff1f2;
+  --danger-border: #fecdd3;
+  --success: #047857;
+  --success-bg: #ecfdf3;
+  --success-ring: rgba(5, 150, 105, .2);
+  --warning: #a16207;
+  --warning-bg: #fffbeb;
+  --warning-ring: rgba(217, 119, 6, .25);
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #11110f;
+  --sidebar: #191816;
+  --panel: #1e1d1a;
+  --panel-2: #25231f;
+  --tint: #2a2823;
+  --line: #39362f;
+  --line-soft: #2d2b26;
+  --line-strong: #514c42;
+  --ink: #f3efe7;
+  --ink-2: #d8d1c6;
+  --muted: #aaa195;
+  --faint: #827a70;
+  --red: #b33b5b;
+  --red-hover: #c44969;
+  --red-soft: rgba(179, 59, 91, .16);
+  --red-ring: rgba(211, 104, 133, .42);
+  --blue: #78b9dd;
+  --yellow: #e8c45c;
+  --hover: rgba(255, 248, 237, .05);
+  --hover-2: rgba(255, 248, 237, .09);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .28), 0 1px 1px rgba(0, 0, 0, .2);
+  --shadow-md: 0 12px 36px -12px rgba(0, 0, 0, .58);
+  --header-bg: rgba(17, 17, 15, .90);
+  --brand-gradient: linear-gradient(140deg, #202b35 0%, #29251f 100%);
+  --button-bg: #eee8df;
+  --button-fg: #17140f;
+  --button-hover: #ffffff;
+  --preview-bg: #191816;
+  --scroll-thumb: #514c42;
+  --scroll-thumb-hover: #686154;
+  --danger: #ff879b;
+  --danger-bg: rgba(179, 59, 91, .14);
+  --danger-border: rgba(224, 99, 130, .35);
+  --success: #6ee7b7;
+  --success-bg: rgba(16, 185, 129, .13);
+  --success-ring: rgba(52, 211, 153, .32);
+  --warning: #fcd477;
+  --warning-bg: rgba(217, 119, 6, .13);
+  --warning-ring: rgba(251, 191, 36, .32);
 }
 
 html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
-body { background: var(--bg); color: var(--ink); font-family: var(--font-body), system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+body {
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  transition: background-color .18s ease, color .18s ease;
+}
 ::selection { background: var(--red-ring); }
 
-/* Serif display face for big headings only. Use it with class="font-display". */
+/* Smoothly blend common surfaces without interfering with transform/opacity animations. */
+header, aside, main, section, article, button, input, textarea, select, [role="dialog"], .glass, .composer {
+  transition: background-color .18s ease, border-color .18s ease, color .18s ease, box-shadow .18s ease;
+}
+
 .font-display { font-family: var(--font-display), Georgia, "Times New Roman", serif; font-weight: 400; letter-spacing: -0.015em; }
-
-/* Content pages (docs, privacy, status) and old cards: a clean white surface. */
 .glass { background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow-sm); }
-
-/* Keyboard focus ring */
 .focus-ring:focus-visible { outline: 2px solid var(--red-ring); outline-offset: 2px; }
 
-/* Slim scrollbars */
-.scroll-thin { scrollbar-width: thin; scrollbar-color: #d6cfc3 transparent; }
+.scroll-thin { scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
 .scroll-thin::-webkit-scrollbar { width: 8px; height: 8px; }
-.scroll-thin::-webkit-scrollbar-thumb { background: #d6cfc3; border-radius: 999px; border: 2px solid transparent; background-clip: content-box; }
-.scroll-thin::-webkit-scrollbar-thumb:hover { background: #c4bcae; background-clip: content-box; border: 2px solid transparent; }
+.scroll-thin::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 999px; border: 2px solid transparent; background-clip: content-box; }
+.scroll-thin::-webkit-scrollbar-thumb:hover { background: var(--scroll-thumb-hover); background-clip: content-box; border: 2px solid transparent; }
 
-/* The pill-shaped query bar */
 .composer {
   background: var(--panel-2);
   border: 1px solid var(--line);
   box-shadow: var(--shadow-sm), 0 14px 36px -18px rgba(23, 20, 15, .22);
-  transition: border-color .18s ease, box-shadow .18s ease;
+  transition: border-color .18s ease, box-shadow .18s ease, background-color .18s ease;
 }
 .composer:hover { border-color: var(--line-strong); }
 .composer:focus-within {
@@ -61,7 +126,30 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-body), 
   box-shadow: 0 0 0 4px var(--red-soft), 0 16px 40px -18px rgba(23, 20, 15, .28);
 }
 
-/* Faint dotted paper texture used behind the landing hero (like a ruled notebook) */
 .dots { background-image: radial-gradient(rgba(23, 20, 15, .09) 1px, transparent 1px); background-size: 22px 22px; }
+html[data-theme="dark"] .dots { background-image: radial-gradient(rgba(255, 255, 255, .07) 1px, transparent 1px); }
+.brand-gradient { background: var(--brand-gradient); }
+.text-danger { color: var(--danger); }
+.text-success { color: var(--success); }
+.alert-error { border: 1px solid var(--danger-border); background: var(--danger-bg); color: var(--danger); }
+.verification-verified { background: var(--success-bg); color: var(--success); box-shadow: inset 0 0 0 1px var(--success-ring); }
+.verification-warning { background: var(--warning-bg); color: var(--warning); box-shadow: inset 0 0 0 1px var(--warning-ring); }
+.verification-checking { background: var(--hover); color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); }
 
-@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+/* A few deliberately neutral Tailwind surfaces need to follow the active theme too. */
+html[data-theme="dark"] .bg-white { background-color: var(--panel); }
+html[data-theme="dark"] .bg-emerald-50 { background-color: var(--success-bg); }
+html[data-theme="dark"] .text-emerald-700,
+html[data-theme="dark"] .text-emerald-600,
+html[data-theme="dark"] .text-green-700 { color: var(--success); }
+html[data-theme="dark"] .bg-amber-50 { background-color: var(--warning-bg); }
+html[data-theme="dark"] .text-amber-700 { color: var(--warning); }
+html[data-theme="dark"] .bg-red-50 { background-color: var(--danger-bg); }
+html[data-theme="dark"] .border-red-300 { border-color: var(--danger-border); }
+html[data-theme="dark"] .text-red-700,
+html[data-theme="dark"] .text-red-600 { color: var(--danger); }
+html[data-theme="dark"] .ring-emerald-600\/20 { --tw-ring-color: var(--success-ring); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

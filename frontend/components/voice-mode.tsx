@@ -90,7 +90,7 @@ export default function VoiceMode({ open, conversationId, onClose }: {
               <motion.span aria-hidden className="absolute inset-9 rounded-full bg-[var(--red)] opacity-15"
                 animate={{ scale: 1 + level * 0.3 }} transition={{ type: "spring", stiffness: 220, damping: 20 }} />
               {state === "searching" && <span aria-hidden className="absolute inset-12 animate-spin rounded-full border-2 border-transparent border-t-[var(--red)]" />}
-              <span className={`relative grid h-24 w-24 place-items-center rounded-full text-white shadow-lg ${failed ? "bg-[var(--ink-2)]" : "bg-[var(--red)]"}`}>
+              <span className={`relative grid h-24 w-24 place-items-center rounded-full shadow-lg ${failed ? "bg-[var(--button-bg)] text-[var(--button-fg)]" : "bg-[var(--red)] text-white"}`}>
                 <Icon size={34} className={state === "connecting" ? "animate-spin" : ""} />
               </span>
             </div>

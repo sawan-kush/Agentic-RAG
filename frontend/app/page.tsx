@@ -24,7 +24,7 @@ const stats = [
   { value: "20", label: "Documents per account, 10 MB each" },
 ];
 
-const btnDark = "inline-flex items-center justify-center gap-2 rounded-full bg-[var(--ink)] px-6 py-3 text-[15px] font-medium text-white transition-colors hover:bg-[#2c271f] focus-ring";
+const btnDark = "inline-flex items-center justify-center gap-2 rounded-full bg-[var(--button-bg)] px-6 py-3 text-[15px] font-medium text-[var(--button-fg)] transition-colors hover:bg-[var(--button-hover)] focus-ring";
 const btnLight = "inline-flex items-center justify-center gap-2 rounded-full border border-[var(--line-strong)] bg-[var(--panel)] px-6 py-3 text-[15px] font-medium text-[var(--ink)] shadow-[var(--shadow-sm)] transition-colors hover:border-[var(--ink-2)] focus-ring";
 
 export default function Landing() {
@@ -61,11 +61,11 @@ export default function Landing() {
 
             {/* Product preview (illustrative) */}
             <div>
-              <div className="rounded-[28px] p-5 sm:p-8" style={{ background: "linear-gradient(140deg, #e8f0f6 0%, #f3efe4 100%)" }}>
+              <div className="brand-gradient rounded-[28px] p-5 sm:p-8">
                 <div className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] shadow-[var(--shadow-md)]">
                   <div className="flex items-center justify-between border-b border-[var(--line-soft)] px-5 py-3.5">
                     <span className="flex items-center gap-2.5 text-sm font-medium"><LogoMark size={18} />Cognix</span>
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/20"><ShieldCheck size={11} />Verified</span>
+                    <span className="verification-verified inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium"><ShieldCheck size={11} />Verified</span>
                   </div>
                   <div className="space-y-4 p-5">
                     <p className="rounded-xl bg-[var(--bg)] px-4 py-3 text-[13px] text-[var(--ink-2)]">What notice period applies if we terminate the vendor agreement?</p>
@@ -137,7 +137,7 @@ export default function Landing() {
 
         {/* Closing call to action */}
         <section className="mx-auto max-w-6xl px-6 py-24">
-          <div className="rounded-[28px] px-6 py-16 text-center sm:px-12" style={{ background: "linear-gradient(140deg, #e8f0f6 0%, #f3efe4 100%)" }}>
+          <div className="brand-gradient rounded-[28px] px-6 py-16 text-center sm:px-12">
             <h2 className="font-display mx-auto max-w-2xl text-4xl sm:text-5xl">Start asking your documents.</h2>
             <p className="mx-auto mt-4 max-w-md text-[var(--muted)]">Create an account, upload a file, and get your first cited answer in minutes.</p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">

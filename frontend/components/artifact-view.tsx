@@ -31,7 +31,7 @@ function ImageArtifact({ a }: { a: Source }) {
   }, [a.artifactId]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <figure className="overflow-hidden rounded-xl border border-[var(--line)] bg-white">
+    <figure className="overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--preview-bg)]">
       <div className="grid min-h-24 place-items-center p-2">
         {failed ? <span className="inline-flex items-center gap-2 text-xs text-[var(--muted)]"><ImageOff size={14} />Couldn't load this image</span>
           : src ? <img src={src} alt={`Chart: ${a.fileName}`} className="max-h-[420px] w-auto max-w-full" />

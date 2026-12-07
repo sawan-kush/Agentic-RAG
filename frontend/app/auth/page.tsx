@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import Logo from "@/components/logo";
 import { supabase } from "@/lib/supabase/client";
+import ThemeToggle from "@/components/theme-toggle";
 
 function AuthForm() {
   const router = useRouter();
@@ -39,6 +40,7 @@ function AuthForm() {
 
   return (
     <main className="relative grid min-h-screen place-items-center overflow-hidden px-6 py-12">
+      <ThemeToggle className="fixed right-5 top-5 z-20" />
       <div aria-hidden className="dots absolute inset-0" style={{ WebkitMaskImage: "radial-gradient(ellipse 60% 50% at 50% 40%, #000 10%, transparent 75%)", maskImage: "radial-gradient(ellipse 60% 50% at 50% 40%, #000 10%, transparent 75%)" }} />
       <div className="relative w-full max-w-sm">
         <div className="mb-8 text-center">
@@ -55,9 +57,9 @@ function AuthForm() {
           <input type="email" required placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className={field} />
           <input type="password" required minLength={8} placeholder="Password (8+ characters)" value={password} onChange={(e) => setPassword(e.target.value)} className={field} />
           {mode === "signin" && <button type="button" onClick={forgotPassword} className="text-sm text-[var(--muted)] underline-offset-4 hover:text-[var(--ink)] hover:underline">Forgot password?</button>}
-          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-          {info && <p role="status" className="text-sm text-green-700">{info}</p>}
-          <button className="focus-ring h-11 w-full rounded-full bg-[var(--ink)] text-[15px] font-medium text-white transition-colors hover:bg-[#2c271f]">{mode === "signin" ? "Sign in" : "Create account"}</button>
+          {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+          {info && <p role="status" className="text-sm text-success">{info}</p>}
+          <button className="focus-ring h-11 w-full rounded-full bg-[var(--button-bg)] text-[15px] font-medium text-[var(--button-fg)] transition-colors hover:bg-[var(--button-hover)]">{mode === "signin" ? "Sign in" : "Create account"}</button>
         </form>
         <button onClick={google} className="focus-ring mt-3 h-11 w-full rounded-full border border-[var(--line-strong)] bg-[var(--panel)] text-[15px] font-medium transition-colors hover:border-[var(--ink-2)]">Continue with Google</button>
       </div>

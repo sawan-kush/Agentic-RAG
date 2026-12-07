@@ -46,8 +46,8 @@ export function AgentStatus({ trace, active }: { trace: Trace[]; active: boolean
 const pill = "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs ring-1 ring-inset";
 
 export function VerificationBadge({ verified, corrected, checking }: { verified?: boolean | null; corrected?: boolean; checking: boolean }) {
-  if (checking) return <span className={`${pill} bg-[var(--hover)] text-[var(--muted)] ring-black/10`}><Loader2 size={12} className="animate-spin" />Draft · checking against your documents…</span>;
-  if (verified === true) return <span className={`${pill} bg-emerald-50 text-emerald-700 ring-emerald-600/20`}><ShieldCheck size={12} />Verified against your documents{corrected ? " (corrected after re-check)" : ""}</span>;
-  if (verified === false) return <span className={`${pill} bg-amber-50 text-amber-700 ring-amber-600/25`}><ShieldAlert size={12} />Could not fully verify this answer</span>;
+  if (checking) return <span className={`${pill} verification-checking`}><Loader2 size={12} className="animate-spin" />Draft · checking against your documents…</span>;
+  if (verified === true) return <span className={`${pill} verification-verified`}><ShieldCheck size={12} />Verified against your documents{corrected ? " (corrected after re-check)" : ""}</span>;
+  if (verified === false) return <span className={`${pill} verification-warning`}><ShieldAlert size={12} />Could not fully verify this answer</span>;
   return null;
 }

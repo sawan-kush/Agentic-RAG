@@ -1,5 +1,6 @@
 "use client";
 import { ChevronRight, Menu, Plus } from "lucide-react";
+import ThemeToggle from "./theme-toggle";
 
 // Lightweight, contextual header: where you are, and little else. Navigation lives in the sidebar.
 export default function ChatHeader({ title, busy, divider, onMenu, onNew }: {
@@ -14,6 +15,7 @@ export default function ChatHeader({ title, busy, divider, onMenu, onNew }: {
         <h1 className="truncate text-sm font-medium">{title}</h1>
       </div>
       <div className="ml-auto flex items-center gap-1">
+        <ThemeToggle />
         {busy && (
           <span className="mr-1 inline-flex items-center gap-2 text-xs text-[var(--muted)]" role="status">
             <span className="relative flex h-1.5 w-1.5"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--red)] opacity-60" /><span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[var(--red)]" /></span>

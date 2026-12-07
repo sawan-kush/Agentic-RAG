@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { supabase } from "@/lib/supabase/client";
 import { api, errorText } from "@/lib/api";
 import { fileProblem, isImageFile, MAX_DOCS, MAX_MB, SUPPORTED_EXTENSIONS, SUPPORTED_LABEL } from "@/lib/files";
+import ThemeToggle from "./theme-toggle";
 
 // `content` is loaded only when you open a text document (it can be large), so it is optional here.
 type Doc = { id: string; file_name: string; created_at: string; chunk_count: number; mime: string; storage_path: string; ingestion_status?: "processing" | "completed" | "failed"; ingestion_error?: string | null; content_hash?: string | null; content?: string };
@@ -128,6 +129,7 @@ export default function KnowledgeBase({ open, onClose, initialDocId, onMenu }: {
                 <span className="text-xs tabular-nums text-[var(--faint)]">{activeDocsCount}/{MAX_DOCS} documents</span>
               </div>
             )}
+            <ThemeToggle />
             <button onClick={onClose} aria-label="Back to chat" title="Back to chat" className={`${iconBtn} ml-auto`}><X size={18} /></button>
           </header>
 
@@ -135,7 +137,7 @@ export default function KnowledgeBase({ open, onClose, initialDocId, onMenu }: {
             <div className="flex min-h-0 flex-1 flex-col p-3 sm:p-5">
               {isPdf(active)
                 ? (pdfUrl
-                  ? <iframe src={pdfUrl} title={active.file_name} className="h-full w-full flex-1 rounded-xl border border-[var(--line)] bg-white" />
+                  ? <iframe src={pdfUrl} title={active.file_name} className="h-full w-full flex-1 rounded-xl border border-[var(--line)] bg-[var(--preview-bg)]" />
                   : <p className="m-auto flex items-center gap-2 text-sm text-[var(--muted)]"><Loader2 size={14} className="animate-spin" />Loading preview…</p>)
                 : isImage(active)
                 ? (
@@ -144,7 +146,7 @@ export default function KnowledgeBase({ open, onClose, initialDocId, onMenu }: {
                       ? <p className="rounded-xl border border-dashed border-[var(--line-strong)] px-4 py-6 text-center text-sm text-[var(--muted)]">Your browser can't show a preview of this image format, but it was analyzed and you can ask about it.</p>
                       : pdfUrl
                       // eslint-disable-next-line @next/next/no-img-element
-                      ? <img src={pdfUrl} alt={active.file_name} onError={() => setNoPreview(true)} className="mx-auto max-h-[50vh] w-auto max-w-full rounded-xl border border-[var(--line)] bg-white object-contain" />
+                      ? <img src={pdfUrl} alt={active.file_name} onError={() => setNoPreview(true)} className="mx-auto max-h-[50vh] w-auto max-w-full rounded-xl border border-[var(--line)] bg-[var(--preview-bg)] object-contain" />
                       : <p className="flex items-center justify-center gap-2 py-10 text-sm text-[var(--muted)]"><Loader2 size={14} className="animate-spin" />Loading preview…</p>}
                     <div className="rounded-xl border border-[var(--line)] bg-[var(--panel)] p-5 sm:p-8">
                       <h2 className="mb-3 text-xs font-medium uppercase tracking-wide text-[var(--faint)]">What the AI sees in this image</h2>
@@ -180,7 +182,7 @@ export default function KnowledgeBase({ open, onClose, initialDocId, onMenu }: {
                     onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) upload(f); }} />
                 </label>
 
-                {error && <p role="alert" className="rounded-lg border border-red-300 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">{error}</p>}
+                {error && <p role="alert" className="alert-error rounded-lg px-3.5 py-2.5 text-sm">{error}</p>}
 
                 {loading ? (
                   <ul className="divide-y divide-[var(--line-soft)] overflow-hidden rounded-xl border border-[var(--line)]" aria-hidden>
@@ -204,7 +206,7 @@ export default function KnowledgeBase({ open, onClose, initialDocId, onMenu }: {
                             <span className="mt-0.5 block text-xs text-[var(--muted)]">{fmtDate(d.created_at)}<span className="sm:hidden"> · {ingestionLabel(d)}</span></span>
                           </span>
                         </button>
-                        <span className={`hidden shrink-0 text-xs tabular-nums sm:block ${d.ingestion_status === "failed" ? "text-red-600" : "text-[var(--muted)]"}`}>{ingestionLabel(d)}</span>
+                        <span className={`hidden shrink-0 text-xs tabular-nums sm:block ${d.ingestion_status === "failed" ? "text-danger" : "text-[var(--muted)]"}`}>{ingestionLabel(d)}</span>
                         <span className="shrink-0 rounded-md border border-[var(--line)] px-1.5 py-0.5 text-[11px] text-[var(--muted)]">{kind(d)}</span>
                         {confirmId === d.id ? (
                           <span className="flex shrink-0 items-center gap-1 text-xs">
