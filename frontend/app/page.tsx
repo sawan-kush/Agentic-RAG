@@ -24,6 +24,21 @@ const stats = [
   { value: "20", label: "Documents per account, 10 MB each" },
 ];
 
+// Sample answer for the homepage preview. Plain text only (no Markdown), so characters like ** can never show up on screen.
+const demo = {
+  question: "Tell me about Sawan",
+  name: "Sawan Kushwah",
+  role: "Computer Science (AI & ML) student and AI Intern at Onetab",
+  summary: "Experienced in machine learning, RAG systems and NLP, with a solid base in data structures and algorithms. Currently completing a B.Tech in CSE (AI & ML) at IES IPS Academy, Indore.",
+  skills: ["Python", "Java", "LangChain", "Transformers", "SQL", "Pinecone"],
+  projects: [
+    { title: "Multi-agent RAG platform", text: "Hybrid retrieval with reranking and per-user data isolation." },
+    { title: "Embedding-based recommender", text: "Content matching with Sentence-Transformers and cosine similarity." },
+    { title: "Real-time face recognition", text: "Face detection and matching on live video using OpenCV." },
+  ],
+  sources: [["sawan-resume.pdf", "Summary & skills · page 1"], ["sawan-resume.pdf", "Projects · page 2"]],
+};
+
 const btnDark = "inline-flex items-center justify-center gap-2 rounded-full bg-[var(--button-bg)] px-6 py-3 text-[15px] font-medium text-[var(--button-fg)] transition-colors hover:bg-[var(--button-hover)] focus-ring";
 const btnLight = "inline-flex items-center justify-center gap-2 rounded-full border border-[var(--line-strong)] bg-[var(--panel)] px-6 py-3 text-[15px] font-medium text-[var(--ink)] shadow-[var(--shadow-sm)] transition-colors hover:border-[var(--ink-2)] focus-ring";
 
@@ -63,23 +78,57 @@ export default function Landing() {
             <div>
               <div className="brand-gradient rounded-[28px] p-5 sm:p-8">
                 <div className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] shadow-[var(--shadow-md)]">
-                  <div className="flex items-center justify-between border-b border-[var(--line-soft)] px-5 py-3.5">
+                  <div className="flex items-center justify-between border-b border-[var(--line-soft)] px-4 py-3.5 sm:px-5">
                     <span className="flex items-center gap-2.5 text-sm font-medium"><LogoMark size={18} />Cognix</span>
                     <span className="verification-verified inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium"><ShieldCheck size={11} />Verified</span>
                   </div>
-                  <div className="space-y-4 p-5">
-                    <p className="rounded-xl bg-[var(--bg)] px-4 py-3 text-[13px] text-[var(--ink-2)]">What notice period applies if we terminate the vendor agreement?</p>
-                    <p className="text-[15px] leading-relaxed">
-                      <b className="font-semibold">Thirty days’ written notice</b><sup className="text-[var(--red)]">1</sup> is required, extended to sixty days when the term is renewing<sup className="text-[var(--red)]">2</sup>.
-                    </p>
-                    <p className="text-xs text-[var(--faint)]">Router → Retriever → Verifier · 3 steps</p>
-                    <ul className="space-y-2">
-                      {[["vendor-agreement.pdf", "Termination · page 4"], ["renewal-terms.md", "Section 2"]].map(([n, m], i) => (
-                        <li key={n} className="flex items-center gap-3 rounded-xl border border-[var(--line)] px-3.5 py-2.5">
+
+                  <div className="space-y-5 p-4 sm:p-5">
+                    {/* The question, as a chat bubble */}
+                    <div className="flex justify-end">
+                      <p className="max-w-[85%] rounded-2xl rounded-br-md border border-[var(--line)] bg-[var(--bg)] px-4 py-2.5 text-[14px] text-[var(--ink)]">{demo.question}</p>
+                    </div>
+
+                    {/* The answer: heading, short paragraph, skill tags and a bullet list */}
+                    <div className="space-y-4">
+                      <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-[var(--faint)]">
+                        Router<ArrowRight size={11} aria-hidden />Retriever<ArrowRight size={11} aria-hidden />Verifier<span aria-hidden>·</span>3 steps
+                      </p>
+
+                      <div>
+                        <h3 className="font-display text-[26px] leading-tight">{demo.name}</h3>
+                        <p className="mt-1 text-[13px] font-medium text-[var(--red)]">{demo.role}</p>
+                        <p className="mt-3 text-[14px] leading-relaxed text-[var(--ink-2)]">{demo.summary}</p>
+                      </div>
+
+                      <div>
+                        <h4 className="text-[11px] font-medium uppercase tracking-wider text-[var(--faint)]">Key skills</h4>
+                        <ul className="mt-2 flex flex-wrap gap-1.5">
+                          {demo.skills.map((k) => <li key={k} className="rounded-md bg-[var(--tint)] px-2 py-1 text-xs text-[var(--ink-2)]">{k}</li>)}
+                        </ul>
+                      </div>
+
+                      <div>
+                        <h4 className="text-[11px] font-medium uppercase tracking-wider text-[var(--faint)]">Highlighted projects</h4>
+                        <ul className="mt-2 space-y-2">
+                          {demo.projects.map((p) => (
+                            <li key={p.title} className="flex items-start gap-2.5 text-[14px] leading-relaxed text-[var(--ink-2)]">
+                              <span aria-hidden className="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--red)]" />
+                              <span><span className="font-medium text-[var(--ink)]">{p.title}.</span> {p.text}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+
+                    {/* Where the answer came from */}
+                    <ul className="space-y-2 border-t border-[var(--line-soft)] pt-4" aria-label="Sources">
+                      {demo.sources.map(([n, m], i) => (
+                        <li key={m} className="flex items-center gap-3 rounded-xl border border-[var(--line)] px-3.5 py-2.5">
                           <span className="text-xs text-[var(--faint)]">{i + 1}</span>
                           <FileText size={15} className="shrink-0 text-[var(--red)]" />
                           <span className="min-w-0 flex-1 leading-tight"><span className="block truncate text-[13px] font-medium">{n}</span><span className="block text-[11px] text-[var(--faint)]">{m}</span></span>
-                          <ArrowUpRight size={14} className="text-[var(--faint)]" />
+                          <ArrowUpRight size={14} className="shrink-0 text-[var(--faint)]" />
                         </li>
                       ))}
                     </ul>
