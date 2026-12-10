@@ -54,8 +54,9 @@ def after_direct(state: CognixState) -> str:
 
 
 def after_generate(state: CognixState) -> str:
+    if state.get("need_web"):  # web fallback: no document and no model knowledge: search the web, then write the answer
+        return "tool_web"
     return "finalize" if state.get("general") or state.get("skip_verify") else "verify_answer"
-
 
 def after_verify(state: CognixState) -> str:
     return "widen_search" if state.get("retry") else "finalize"
@@ -93,7 +94,7 @@ def build_graph():
 
     g.add_edge("rewrite_query", "retrieve_docs")
     g.add_edge("retrieve_docs", "generate_answer")
-    g.add_conditional_edges("generate_answer", after_generate, ["verify_answer", "finalize"])
+    g.add_conditional_edges("generate_answer", after_generate, ["verify_answer", "finalize", "tool_web"])
     g.add_conditional_edges("verify_answer", after_verify, ["widen_search", "finalize"])
     g.add_edge("widen_search", "retrieve_docs")
 

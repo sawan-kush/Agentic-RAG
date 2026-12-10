@@ -149,17 +149,24 @@ async def retrieve_docs(state: CognixState):
 async def generate_answer(state: CognixState):
     w, t0, attempt = get_stream_writer(), state["attempt_t0"], state["attempt"]
     chunks = _chunks(state)
-    prompt = P.answer_prompt(state["query"], chunks, state["hist_text"])
+    prompt = P.answer_prompt(state["query"], chunks, state["hist_text"], allow_web=False if attempt else None)  # retry: documents only
     out: dict = {"general": False, "skip_verify": False}
 
     if attempt == 0:
         # First try: the user watches the draft appear word by word.
         parts: list[str] = []
-        flag = {"general": False}
+        flag = {"general": False, "need_web": False}
         async for ev in P.stream_docs_first(prompt, parts, flag):
             w(ev)
         text = "".join(parts)
         out.update(answer=text, candidate=text)
+        if flag["need_web"]:  # neither the documents nor the model's own knowledge can answer it
+            if tool_routing._DOC_WORDS.search(state["query"]):  # about the user's own files: never answer those from the public web
+                msg = "I couldn't find that in your uploaded documents."
+                w({"type": "token", "text": msg})
+                return {**out, "answer": msg, "candidate": msg, "skip_verify": True, "sources": []}
+            w(P.trace("Answer", "documents and the model's own knowledge had no answer: searching the web", t0))
+            return {**out, "answer": "", "candidate": "", "need_web": True, "tools": ["web"], "plan": {"search_query": None}}
         if flag["general"]:  # the documents don't cover it: general knowledge. Nothing to verify or retry.
             w(P.trace("Answer", "documents had nothing relevant: answered with general knowledge", t0))
             return {**out, "general": True, "sources": []}
