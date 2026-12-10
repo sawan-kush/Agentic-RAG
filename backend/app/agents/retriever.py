@@ -7,10 +7,12 @@ Two searches run side by side and their ranked lists are merged:
 The merge uses Reciprocal Rank Fusion (RRF): a chunk's score is the sum of 1/(60 + rank)
 over every list it appears in, so chunks that rank well in BOTH lists float to the top.
 """
-import asyncio, re
+import asyncio, json, re
 from dataclasses import dataclass, replace
 from llama_index.core import VectorStoreIndex
 from llama_index.core.vector_stores import MetadataFilters, MetadataFilter, FilterOperator
+from app import cache
+from app.config import vector_store, supabase
 from app.config import vector_store, supabase
 from app.agents.router import ask_json, format_history
 
@@ -43,15 +45,45 @@ async def dense_search(retriever, q: str, completed_doc_ids: set[str]) -> Ranked
     return out
 
 
+DOC_ID_PAGE = 1000          # Supabase's API returns at most 1000 rows per request by default, so ids are read page by page
+DOC_IDS_TTL = 300           # seconds; the list is ALSO replaced at once on every upload / delete (see cache.docs_version)
+
+
 def _completed_document_ids(user_id: str) -> set[str]:
-    response = (
-        supabase.table("documents")
-        .select("id")
-        .eq("user_id", user_id)
-        .eq("ingestion_status", "completed")
-        .execute()
-    )
-    return {row["id"] for row in (response.data or []) if row.get("id")}
+    """Every completed document id of this user. Read in pages of DOC_ID_PAGE: a single query would silently stop at the
+    API's row limit and hide the documents after it from search."""
+    ids: set[str] = set()
+    start = 0
+    while True:
+        response = (
+            supabase.table("documents")
+            .select("id")
+            .eq("user_id", user_id)
+            .eq("ingestion_status", "completed")
+            .order("id")  # a stable order, so pages never overlap or skip a row
+            .range(start, start + DOC_ID_PAGE - 1)
+            .execute()
+        )
+        rows = response.data or []
+        ids.update(row["id"] for row in rows if row.get("id"))
+        if len(rows) < DOC_ID_PAGE:
+            return ids
+        start += DOC_ID_PAGE
+
+
+async def completed_document_ids(user_id: str) -> set[str]:
+    """Cached in Redis under the user's library version: an upload or delete changes the version, so the next question
+    reads the database again. With Redis off or down this is simply the database read. Errors still propagate (fail closed)."""
+    version = await cache.docs_version(user_id)  # None when Redis can't be used
+    k = cache.key("docids", user_id, version) if version else None
+    if k:
+        hit = await cache.aget_json(k)
+        if isinstance(hit, list):
+            return set(hit)
+    ids = await asyncio.to_thread(_completed_document_ids, user_id)
+    if k:
+        await cache.aset_json(k, sorted(ids), DOC_IDS_TTL)
+    return ids
 
 
 def to_or_query(q: str) -> str:
@@ -114,7 +146,7 @@ async def retrieve(query: str, user_id: str, top_k: int = 5, history: list[dict]
     queries = queries or await make_queries(query, history)
 
     try:
-        completed_doc_ids = await asyncio.to_thread(_completed_document_ids, user_id)
+        completed_doc_ids = await completed_document_ids(user_id)
     except Exception as e:
         # Fail closed: a document in `processing` or `failed` state must never become searchable.
         print(f"[retriever] completion-state lookup failed: {type(e).__name__}: {e}")
