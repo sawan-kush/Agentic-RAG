@@ -1,0 +1,1142 @@
+[
+  {
+    "id": "Q001",
+    "question": "On what date and in which city was the Indian National Congress founded, according to the short overview?",
+    "expected_answer": "It was founded on 28 December 1885 in Bombay.",
+    "source_document": "Indian_Independence_Movement.pdf",
+    "difficulty": "Easy",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q002",
+    "question": "Which British decision in 1905 set off the Swadeshi Movement, and what did the movement encourage?",
+    "expected_answer": "The partition of Bengal in 1905. The Swadeshi Movement encouraged boycotting British goods and promoting Indian-made products.",
+    "source_document": "Indian_Independence_Movement.pdf",
+    "difficulty": "Easy",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q003",
+    "question": "Who was the first person to take part in the Individual Satyagraha of 1940?",
+    "expected_answer": "Vinoba Bhave.",
+    "source_document": "Indian_Independence_Movement.pdf",
+    "difficulty": "Easy",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q004",
+    "question": "Which two events was the Non-Cooperation Movement a response to, and what did it ask Indians to boycott?",
+    "expected_answer": "It responded to the Jallianwala Bagh massacre (13 April 1919) and the Rowlatt Act. It called for boycotting schools, courts, foreign goods and government titles (withdrawing cooperation from British institutions).",
+    "source_document": "Indian_Independence_Movement.pdf",
+    "difficulty": "Medium",
+    "question_type": "complex",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q005",
+    "question": "Counting from the day the Dandi March began to the day salt was made at Dandi, how many days did the march take?",
+    "expected_answer": "About 25 days: it began on 12 March 1930 and ended on 6 April 1930 (26 if both end dates are counted).",
+    "source_document": "Indian_Independence_Movement.pdf",
+    "difficulty": "Medium",
+    "question_type": "reasoning",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q006",
+    "question": "Which movement was launched with the slogan 'Do or Die', and what did the British do within hours of its announcement?",
+    "expected_answer": "The Quit India Movement (8 August 1942). The British arrested the top Congress leadership within hours, which led to underground resistance, strikes and sabotage led by younger activists.",
+    "source_document": "Indian_Independence_Movement.pdf",
+    "difficulty": "Medium",
+    "question_type": "multi-hop",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q007",
+    "question": "Which movement was called off after violence at Chauri Chaura, who launched it, and in which years did it run?",
+    "expected_answer": "The Non-Cooperation Movement, launched by Gandhi, ran 1920-1922 and was called off in February 1922 after the Chauri Chaura violence.",
+    "source_document": "Indian_Independence_Movement.pdf",
+    "difficulty": "Hard",
+    "question_type": "multi-hop",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q008",
+    "question": "Even though the INA won no battlefield success, why did it matter to the freedom struggle?",
+    "expected_answer": "The 1945 Red Fort trials of its captured officers sparked massive public sympathy and protest across India.",
+    "source_document": "Indian_Independence_Movement.pdf",
+    "difficulty": "Medium",
+    "question_type": "reasoning",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q009",
+    "question": "What two developments in 1946 signalled that British control was becoming untenable, and what body was sent from London?",
+    "expected_answer": "The Royal Indian Navy mutiny of February 1946 and continuing civil unrest. The Cabinet Mission was sent from London to negotiate a transfer of power.",
+    "source_document": "Indian_Independence_Movement.pdf",
+    "difficulty": "Medium",
+    "question_type": "complex",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q010",
+    "question": "How many years passed between the founding of the Indian National Congress and the partition of Bengal?",
+    "expected_answer": "20 years (1885 to 1905).",
+    "source_document": "Indian_Independence_Movement.pdf",
+    "difficulty": "Easy",
+    "question_type": "reasoning",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q011",
+    "question": "What did the Government of India Act of 1935 achieve, and where did it fall short?",
+    "expected_answer": "It expanded provincial self-governance but stopped short of full independence.",
+    "source_document": "Indian_Independence_Movement.pdf",
+    "difficulty": "Medium",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q012",
+    "question": "Who became India's first Prime Minister in 1947, and what else accompanied independence?",
+    "expected_answer": "Jawaharlal Nehru. Independence came with the Partition of India, which created Pakistan, triggered one of the largest mass migrations in history and caused significant communal violence.",
+    "source_document": "Indian_Independence_Movement.pdf",
+    "difficulty": "Easy",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q013",
+    "question": "How long was it between the start of the Quit India Movement and India's independence?",
+    "expected_answer": "About 5 years and 1 week: 8 August 1942 to 15 August 1947.",
+    "source_document": "Indian_Independence_Movement.pdf",
+    "difficulty": "Medium",
+    "question_type": "reasoning",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q014",
+    "question": "Where did Gandhi's first major civil disobedience acts in India take place, and in which years?",
+    "expected_answer": "Champaran (Bihar), where he organized indigo farmers against exploitative British planters, and Kheda (Gujarat), where he supported peasants seeking tax relief during a famine, in 1917-1918.",
+    "source_document": "Indian_Independence_Movement.pdf",
+    "difficulty": "Medium",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q015",
+    "question": "Who wrote the book 'India's Struggle for Independence', and which university was he Professor of Modern History at?",
+    "expected_answer": "Bipan Chandra, who was Professor of Modern History at Jawaharlal Nehru University (JNU), New Delhi.",
+    "source_document": "_OceanofPDF_com_Indias_Struggle_for_independence_-_Bipan_Chandra.pdf",
+    "difficulty": "Easy",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q016",
+    "question": "On which date did sepoys from Meerut reach Delhi in 1857, and whom did they appeal to as leader?",
+    "expected_answer": "On the morning of 11 May 1857, they marched to the Red Fort and appealed to the Mughal emperor Bahadur Shah II to become their leader.",
+    "source_document": "_OceanofPDF_com_Indias_Struggle_for_independence_-_Bipan_Chandra.pdf",
+    "difficulty": "Easy",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q017",
+    "question": "Besides the Enfield rifle cartridge grease, what pay grievances did sepoys have before 1857?",
+    "expected_answer": "The cartridges had to be bitten and the grease was reportedly beef and pig fat, so sepoys felt their religion was in danger. On pay, an infantry sepoy got seven rupees a month and a cavalry sawar got Rs. 27, out of which he paid for his own uniform, food and the upkeep of his horse.",
+    "source_document": "_OceanofPDF_com_Indias_Struggle_for_independence_-_Bipan_Chandra.pdf",
+    "difficulty": "Medium",
+    "question_type": "complex",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q018",
+    "question": "What was the 'tinkathia' system in the Champaran struggle?",
+    "expected_answer": "European planters forced cultivators to grow indigo on 3/20th of their holdings.",
+    "source_document": "_OceanofPDF_com_Indias_Struggle_for_independence_-_Bipan_Chandra.pdf",
+    "difficulty": "Medium",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q019",
+    "question": "In 1917 and early 1918, Gandhi was involved in three local struggles. Name them and say which involved industrial workers.",
+    "expected_answer": "Champaran (Bihar), Ahmedabad and Kheda (Gujarat). Champaran and Kheda involved peasants, while the Ahmedabad struggle involved industrial workers.",
+    "source_document": "_OceanofPDF_com_Indias_Struggle_for_independence_-_Bipan_Chandra.pdf",
+    "difficulty": "Medium",
+    "question_type": "complex",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q020",
+    "question": "How many people founded the Indian National Congress in December 1885, and which retired English ICS officer played an important role?",
+    "expected_answer": "Seventy-two political workers founded it; A.O. Hume played an important role.",
+    "source_document": "_OceanofPDF_com_Indias_Struggle_for_independence_-_Bipan_Chandra.pdf",
+    "difficulty": "Easy",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q021",
+    "question": "What evidence did supporters of the 'safety valve' theory offer, and where was the theory first mentioned in print?",
+    "expected_answer": "They cited seven volumes of secret reports Hume claimed to have read at Simla in the summer of 1878, and W.C. Bonnerjee's 1898 statement that the Congress was really the work of the Marquis of Dufferin. It was first mentioned in William Wedderburn's 1913 biography of Hume, based on an undated memorandum in Hume's papers.",
+    "source_document": "_OceanofPDF_com_Indias_Struggle_for_independence_-_Bipan_Chandra.pdf",
+    "difficulty": "Hard",
+    "question_type": "multi-hop",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q022",
+    "question": "What did the 1916 Lucknow Pact accept, and who played the leading roles in bringing it about?",
+    "expected_answer": "It accepted separate electorates and weightage and reservation of seats for minorities, and demanded self-government after the war. Tilak, along with Annie Besant and M.A. Jinnah, played leading roles; the book calls it both a step forward and a step back.",
+    "source_document": "_OceanofPDF_com_Indias_Struggle_for_independence_-_Bipan_Chandra.pdf",
+    "difficulty": "Medium",
+    "question_type": "complex",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q023",
+    "question": "How many followers went with Gandhi on the Dandi March, how far did they walk, and what did he do on 6 April 1930?",
+    "expected_answer": "Seventy-eight members of the Sabarmati Ashram marched about 240 miles from Ahmedabad through the villages of Gujarat. On 6 April 1930 Gandhi picked up a handful of salt at Dandi, beginning the Civil Disobedience Movement.",
+    "source_document": "_OceanofPDF_com_Indias_Struggle_for_independence_-_Bipan_Chandra.pdf",
+    "difficulty": "Medium",
+    "question_type": "complex",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q024",
+    "question": "What happened at Chauri Chaura, when did Gandhi end the Non-Cooperation Movement, and which leaders were bewildered by his decision?",
+    "expected_answer": "On 5 February 1922, in Gorakhpur district, U.P., a Congress-Khilafat procession attacked police, who had hidden in the police station; the crowd set it on fire and 22 policemen died. The movement ended on 12 February 1922. Motilal Nehru, C.R. Das, Jawaharlal Nehru and Subhas Bose were among those bewildered.",
+    "source_document": "_OceanofPDF_com_Indias_Struggle_for_independence_-_Bipan_Chandra.pdf",
+    "difficulty": "Hard",
+    "question_type": "multi-hop",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q025",
+    "question": "When was the Gandhi-Irwin Pact signed and what were two of its terms?",
+    "expected_answer": "It was signed on 5 March 1931. Terms included the immediate release of all political prisoners not convicted for violence and the remission of fines not yet collected (also return of confiscated property).",
+    "source_document": "_OceanofPDF_com_Indias_Struggle_for_independence_-_Bipan_Chandra.pdf",
+    "difficulty": "Medium",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q026",
+    "question": "What did the Poona Pact change about the Communal Award for the Depressed Classes?",
+    "expected_answer": "Separate electorates for the Depressed Classes were abandoned, but reserved seats in provincial legislatures rose from 71 to 147 and in the Central Legislature to 18 per cent of the total. Madan Mohan Malaviya, M.C. Rajah and B.R. Ambedkar helped work it out.",
+    "source_document": "_OceanofPDF_com_Indias_Struggle_for_independence_-_Bipan_Chandra.pdf",
+    "difficulty": "Hard",
+    "question_type": "complex",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q027",
+    "question": "What franchise limit and federal structure did the Government of India Act of 1935 provide, according to the book?",
+    "expected_answer": "It created an All-India Federation of provinces and princely states, with princes appointing their representatives, a franchise limited to about one-sixth of adults, and defence and foreign affairs outside the federal legislature's control.",
+    "source_document": "_OceanofPDF_com_Indias_Struggle_for_independence_-_Bipan_Chandra.pdf",
+    "difficulty": "Medium",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q028",
+    "question": "Why did the Cripps Mission of March 1942 fail, and what objections did the Congress raise to its Draft Declaration?",
+    "expected_answer": "The Draft Declaration promised Dominion Status and a post-war constituent body. Congress objected to Dominion Status rather than full independence, to princely states being represented by rulers' nominees, and above all to the provision for partition. Cripps also had no room to bargain, and Churchill, Amery, Linlithgow and Wavell undermined him.",
+    "source_document": "_OceanofPDF_com_Indias_Struggle_for_independence_-_Bipan_Chandra.pdf",
+    "difficulty": "Hard",
+    "question_type": "complex",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q029",
+    "question": "What specific instructions did Gandhi's Quit India speech give government servants and soldiers?",
+    "expected_answer": "Government servants were not yet asked to resign but should declare allegiance to the Congress; soldiers should not leave their posts but should 'refuse to fire on our own people'.",
+    "source_document": "_OceanofPDF_com_Indias_Struggle_for_independence_-_Bipan_Chandra.pdf",
+    "difficulty": "Medium",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q030",
+    "question": "Which industrial actions followed the arrests of 9 August 1942, and how long did the Tata Steel closure and the Ahmedabad textile strike last?",
+    "expected_answer": "Strikes and hartals in cities such as Delhi, Lucknow, Kanpur, Bombay, Nagpur, Ahmedabad, Jamshedpur, Madras, Indore and Bangalore lasted about a week. The Tata Steel Plant closed for thirteen days and the Ahmedabad textile strike lasted about three-and-a-half months.",
+    "source_document": "_OceanofPDF_com_Indias_Struggle_for_independence_-_Bipan_Chandra.pdf",
+    "difficulty": "Hard",
+    "question_type": "multi-hop",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q031",
+    "question": "What steps did Subhas Bose take to organize the INA after reaching Singapore, and what undermined it at the Imphal front?",
+    "expected_answer": "He set up the Provisional Government of Free India on 21 October 1943, set up INA headquarters in Rangoon and Singapore, recruited civilians, raised funds and formed the Rani Jhansi women's regiment. A battalion under Shah Nawaz joined the Imphal campaign, but discriminatory treatment (denied rations and arms, made to do menial work) demoralized the men.",
+    "source_document": "_OceanofPDF_com_Indias_Struggle_for_independence_-_Bipan_Chandra.pdf",
+    "difficulty": "Medium",
+    "question_type": "complex",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q032",
+    "question": "Does the book accept that the February 1946 Royal Indian Navy revolt caused the Cabinet Mission to be sent? Explain using dates.",
+    "expected_answer": "No. It calls that view untenable: the British Cabinet decided to send the Mission on 22 January 1946, and the 19 February announcement had been planned a week earlier, before the 18 February RIN strike began.",
+    "source_document": "_OceanofPDF_com_Indias_Struggle_for_independence_-_Bipan_Chandra.pdf",
+    "difficulty": "Hard",
+    "question_type": "reasoning",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q033",
+    "question": "What was the Mountbatten Plan of 3 June 1947, and what did Gandhi tell the AICC on 14 June 1947?",
+    "expected_answer": "It transferred power early on the basis of Dominion Status to two successor states, India and Pakistan. Gandhi asked Congressmen to accept Partition as an unavoidable necessity but to fight it in the long run by not accepting it in their hearts.",
+    "source_document": "_OceanofPDF_com_Indias_Struggle_for_independence_-_Bipan_Chandra.pdf",
+    "difficulty": "Medium",
+    "question_type": "complex",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q034",
+    "question": "What was the Kakori Robbery and which four men were hanged for it?",
+    "expected_answer": "On 9 August 1925 ten men of the HRA held up the 8-Down train at Kakori near Lucknow and looted railway cash. Ashfaqulla Khan, Ramprasad Bismil, Roshan Singh and Rajendra Lahiri were hanged.",
+    "source_document": "_OceanofPDF_com_Indias_Struggle_for_independence_-_Bipan_Chandra.pdf",
+    "difficulty": "Medium",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q035",
+    "question": "When did the partition of Bengal take effect, and which British goods did early boycott appeals target?",
+    "expected_answer": "It took effect on 16 October 1905, after being announced on 1 September. Appeals urged boycotting Manchester cloth and Liverpool salt.",
+    "source_document": "_OceanofPDF_com_Indias_Struggle_for_independence_-_Bipan_Chandra.pdf",
+    "difficulty": "Medium",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q036",
+    "question": "According to the book, who was the first and second satyagrahi in the Individual Satyagraha and on what date did the first one begin?",
+    "expected_answer": "Vinoba Bhave was first, on 17 October 1940, and Jawaharlal Nehru was second.",
+    "source_document": "_OceanofPDF_com_Indias_Struggle_for_independence_-_Bipan_Chandra.pdf",
+    "difficulty": "Medium",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q037",
+    "question": "Which chapter titles in the book cover the Cripps Mission, the INA and Partition?",
+    "expected_answer": "Chapter 34 'The Crisis at Tripuri to the Cripps Mission', Chapter 35 'The Quit India Movement and the INA', and Chapter 37 'Freedom and Partition' (Chapter 36 is 'Post-War National Upsurge').",
+    "source_document": "_OceanofPDF_com_Indias_Struggle_for_independence_-_Bipan_Chandra.pdf",
+    "difficulty": "Hard",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q038",
+    "question": "What was the strength of the Company's sepoy army during 1857 and what fraction deserted their loyalty?",
+    "expected_answer": "The sepoy strength was 2,32,224, and almost half opted out of their loyalty to their regimental colours.",
+    "source_document": "_OceanofPDF_com_Indias_Struggle_for_independence_-_Bipan_Chandra.pdf",
+    "difficulty": "Medium",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q039",
+    "question": "Why did Rani Lakshmibai join the 1857 revolt and who ordered the annexation that triggered it?",
+    "expected_answer": "Lord Dalhousie, the Governor-General, refused to let her adopted son succeed to the throne and annexed Jhansi using the Doctrine of Lapse, so she led the sepoys at Jhansi after attempts to reverse it failed.",
+    "source_document": "_OceanofPDF_com_Indias_Struggle_for_independence_-_Bipan_Chandra.pdf",
+    "difficulty": "Hard",
+    "question_type": "multi-hop",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q040",
+    "question": "Who supervised the RaktSetu Major Project-I and which university is the degree awarded by?",
+    "expected_answer": "Asst. Prof. Abhilasha Vyas supervised it, and the degree is awarded by Rajiv Gandhi Proudyogiki Vishwavidyalaya (RGPV), Bhopal.",
+    "source_document": "RaktSetu_Major_Project_Report__1_.docx",
+    "difficulty": "Easy",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q041",
+    "question": "List the three students who submitted RaktSetu and their enrolment numbers.",
+    "expected_answer": "Sawan Kushwah (0808CL231124), Nimish Sadhu (0808CL231094) and Ayush Kumar Mishra (0808IO231022).",
+    "source_document": "RaktSetu_Major_Project_Report__1_.docx",
+    "difficulty": "Easy",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q042",
+    "question": "What do the Hindi words in the name 'RaktSetu' mean, and where is the platform deployed?",
+    "expected_answer": "'Rakt' means blood and 'setu' means bridge. It is live at raktsetu.vercel.app, hosted on Vercel.",
+    "source_document": "RaktSetu_Major_Project_Report__1_.docx",
+    "difficulty": "Easy",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q043",
+    "question": "Which technologies make up RaktSetu's framework, database, styling and hosting?",
+    "expected_answer": "Next.js (React) with TypeScript, MongoDB Atlas as the database, Tailwind CSS for styling and Vercel for hosting.",
+    "source_document": "RaktSetu_Major_Project_Report__1_.docx",
+    "difficulty": "Medium",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q044",
+    "question": "Write out the Smart Donor Match scoring formula and say what each term stands for.",
+    "expected_answer": "Score = 0.30*T + 0.30*P + 0.15*E + 0.25*R, where T is the type score (1.0 exact group, 0.7 compatible group), P is proximity max(0, 1 - d/50), E is eligibility readiness and R is reliability.",
+    "source_document": "RaktSetu_Major_Project_Report__1_.docx",
+    "difficulty": "Medium",
+    "question_type": "complex",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q045",
+    "question": "Why does a brand-new donor with no alerts start with a reliability score of 0.5 instead of 0, and what would the score be after 5 fulfilled responses out of 6 alerts?",
+    "expected_answer": "Laplace smoothing (fulfilled + 1)/(alerts + 2) gives (0+1)/(0+2) = 0.5, a neutral start. For 5 of 6 it is 6/8 = 0.75.",
+    "source_document": "RaktSetu_Major_Project_Report__1_.docx",
+    "difficulty": "Medium",
+    "question_type": "reasoning",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q046",
+    "question": "In the B-negative sample match, why is Donor A (5.3 km) ranked above Donor B (0.2 km)?",
+    "expected_answer": "Donor A is an exact B- match (T = 1.0) while Donor B is an O- compatible donor (T = 0.7), which preserves scarce universal O- donors. Scores are 0.906 for A versus 0.846 for B.",
+    "source_document": "RaktSetu_Major_Project_Report__1_.docx",
+    "difficulty": "Hard",
+    "question_type": "reasoning",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q047",
+    "question": "Donor E in the sample match was a B-negative donor excluded for donating 45 days ago. Which filter removed Donor E, and what minimum interval applies?",
+    "expected_answer": "The eligibility filter removed Donor E. The minimum whole-blood donation interval is 90 days for men and 120 days for women, so 45 days is too soon.",
+    "source_document": "RaktSetu_Major_Project_Report__1_.docx",
+    "difficulty": "Hard",
+    "question_type": "multi-hop",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q048",
+    "question": "Compute the triage score and priority for a scheduled request of 2 units of B-positive blood for a 62-year-old patient.",
+    "expected_answer": "Score is 0.40*30 + 0.20*(2/6*100) + 0.25*15 + 0.15*70 = 12 + 6.67 + 3.75 + 10.5 which is about 32.9, giving priority P3 (30 to under 50).",
+    "source_document": "RaktSetu_Major_Project_Report__1_.docx",
+    "difficulty": "Hard",
+    "question_type": "reasoning",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q049",
+    "question": "What weights does the triage score use and which score ranges map to P1, P2, P3 and P4?",
+    "expected_answer": "S = 0.40U + 0.20N + 0.25R + 0.15A. P1 is S >= 75, P2 is 50 to under 75, P3 is 30 to under 50 and P4 is under 30.",
+    "source_document": "RaktSetu_Major_Project_Report__1_.docx",
+    "difficulty": "Medium",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q050",
+    "question": "Why does the triage engine give urgency the highest weight and rarity the next highest?",
+    "expected_answer": "Clinical urgency is the dominant factor, and rare-group requests take longest to fulfil.",
+    "source_document": "RaktSetu_Major_Project_Report__1_.docx",
+    "difficulty": "Medium",
+    "question_type": "reasoning",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q051",
+    "question": "What are the haemoglobin and alcohol rules in the eligibility rule table?",
+    "expected_answer": "Haemoglobin (if known) must be at least 12.5 g/dL, otherwise donation is deferred and a blood bank check is advised. No alcohol may be consumed in the previous 24 hours, otherwise donation is deferred for 24 hours.",
+    "source_document": "RaktSetu_Major_Project_Report__1_.docx",
+    "difficulty": "Medium",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q052",
+    "question": "Which rules in the eligibility table do not appear in the code excerpt of the rule engine in Section 6.2.3?",
+    "expected_answer": "The haemoglobin, alcohol and pregnancy/breastfeeding rules. The excerpt implements only age, weight, donation interval, tattoo/piercing and recent fever/infection.",
+    "source_document": "RaktSetu_Major_Project_Report__1_.docx",
+    "difficulty": "Hard",
+    "question_type": "reasoning",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q053",
+    "question": "A man donated whole blood 40 days ago. How many more days must he wait, and what outcome does the system give?",
+    "expected_answer": "He must wait 50 more days (90 - 40); the outcome is 'Deferred' until the 90-day interval completes.",
+    "source_document": "RaktSetu_Major_Project_Report__1_.docx",
+    "difficulty": "Medium",
+    "question_type": "reasoning",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q054",
+    "question": "What stock thresholds does RaktSetu use for Available, Low Stock and Critical, and which two groups were critical in the sample national inventory?",
+    "expected_answer": "Available is more than 500 units, Low Stock is 100 to 500 and Critical is fewer than 100. B-negative (67 units) and AB-negative (41 units) were critical.",
+    "source_document": "RaktSetu_Major_Project_Report__1_.docx",
+    "difficulty": "Medium",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q055",
+    "question": "With 95 units in stock and about 43 units of daily demand forecast, how many days of cover are there and how is the group classified?",
+    "expected_answer": "About 2.2 days of cover, which is below 3 days so it is classified Critical.",
+    "source_document": "RaktSetu_Major_Project_Report__1_.docx",
+    "difficulty": "Medium",
+    "question_type": "reasoning",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q056",
+    "question": "What MAPE did Holt-Winters achieve compared with the seasonal-naive baseline, and what data was it tested on?",
+    "expected_answer": "5.2% versus 5.7% for seasonal-naive, on a 140-day synthetic usage series for one city and blood group.",
+    "source_document": "RaktSetu_Major_Project_Report__1_.docx",
+    "difficulty": "Medium",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q057",
+    "question": "Why did the authors choose Holt-Winters exponential smoothing over deep learning?",
+    "expected_answer": "It works well on short series, runs fast inside a serverless function, and its components can be explained to blood bank staff.",
+    "source_document": "RaktSetu_Major_Project_Report__1_.docx",
+    "difficulty": "Medium",
+    "question_type": "complex",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q058",
+    "question": "How does the eligibility chat split work between the language model and the rule engine, and what bug with '40 days ago' was fixed?",
+    "expected_answer": "The LLM only extracts structured fields (age, weight, last donation date, etc.); the deterministic rule engine produces the verdict. The chat sometimes mis-read relative dates like '40 days ago'; it was fixed by converting relative dates to absolute dates on the server before the rules run.",
+    "source_document": "RaktSetu_Major_Project_Report__1_.docx",
+    "difficulty": "Hard",
+    "question_type": "multi-hop",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q059",
+    "question": "How was the compatibility module verified in testing?",
+    "expected_answer": "All 64 donor-recipient pairs were checked against an independent implementation of the antigen rule, and all 64 matched.",
+    "source_document": "RaktSetu_Major_Project_Report__1_.docx",
+    "difficulty": "Medium",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q060",
+    "question": "List the main limitations of the current RaktSetu release.",
+    "expected_answer": "It uses demonstration data, has no direct e-RaktKosh or hospital system integration, the eligibility pre-screen is informational only, it covers whole blood only (not platelets, plasma or organs), and notifications are in-app only (no SMS or push).",
+    "source_document": "RaktSetu_Major_Project_Report__1_.docx",
+    "difficulty": "Medium",
+    "question_type": "complex",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q061",
+    "question": "How many recent messages and what temperature does the assistant API route send to the language model?",
+    "expected_answer": "The last 10 messages (messages.slice(-10)) at temperature 0.2.",
+    "source_document": "RaktSetu_Major_Project_Report__1_.docx",
+    "difficulty": "Easy",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q062",
+    "question": "Which donor groups can a B-negative patient receive blood from, and which groups can B-negative donors give to?",
+    "expected_answer": "Can receive from B- and O-. Can donate to B-, B+, AB- and AB+.",
+    "source_document": "RaktSetu_Major_Project_Report__1_.docx",
+    "difficulty": "Medium",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q063",
+    "question": "Which donor groups could supply an AB-negative recipient, and which of them would the match engine score lower on the type component?",
+    "expected_answer": "AB-, A-, B- and O- can supply AB-. AB- is an exact match (T = 1.0); A-, B- and O- are compatible but different (T = 0.7).",
+    "source_document": "RaktSetu_Major_Project_Report__1_.docx",
+    "difficulty": "Hard",
+    "question_type": "reasoning",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q064",
+    "question": "What default Holt-Winters smoothing parameters and seasonal period does the code use?",
+    "expected_answer": "alpha = 0.3, beta = 0.05, gamma = 0.2 and seasonal period m = 7 (weekly).",
+    "source_document": "RaktSetu_Major_Project_Report__1_.docx",
+    "difficulty": "Medium",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q065",
+    "question": "How many demo donors does the seed script generate by default and for which cities?",
+    "expected_answer": "5000 donors by default, across Mumbai, Delhi, Indore, Bengaluru and Kolkata.",
+    "source_document": "RaktSetu_Major_Project_Report__1_.docx",
+    "difficulty": "Hard",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q066",
+    "question": "What problem with the footer links was identified in the testing chapter?",
+    "expected_answer": "The footer's 'Find Donors', 'Blood Stock' and 'Hospitals' links pointed to /user-dashboard while the header 'Find Donors' link pointed to /find-blood; the fix was to correct the footer links.",
+    "source_document": "RaktSetu_Major_Project_Report__1_.docx",
+    "difficulty": "Medium",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q067",
+    "question": "What brand colour and home-page headline does the RaktSetu interface use?",
+    "expected_answer": "Brand colour #C0392B (red); the headline is 'Every Drop Counts. Every Donor Matters.'",
+    "source_document": "RaktSetu_Major_Project_Report__1_.docx",
+    "difficulty": "Easy",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q068",
+    "question": "What API endpoint does RaktSetu use for its live e-RaktKosh stock integration?",
+    "expected_answer": "The premise is wrong: RaktSetu has no direct e-RaktKosh integration. The report lists it as a limitation and as future scope; inventory is demonstration data.",
+    "source_document": "RaktSetu_Major_Project_Report__1_.docx",
+    "difficulty": "Hard",
+    "question_type": "false-premise",
+    "answerable": true,
+    "notes": "False premise; model should correct it, not invent an endpoint."
+  },
+  {
+    "id": "Q069",
+    "question": "How are reward points awarded in RaktSetu, and what bonus applies?",
+    "expected_answer": "Points are awarded when a hospital confirms a donation, with a bonus for responding to P1 or P2 emergencies. Tiers come from cumulative points and badges mark milestones.",
+    "source_document": "RaktSetu_Major_Project_Report__1_.docx",
+    "difficulty": "Medium",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q070",
+    "question": "What degree, institute and CGPA appear in the education section of the resume?",
+    "expected_answer": "Bachelor of Technology in CSE (Artificial Intelligence & Machine Learning) at IES IPS Academy Indore with a CGPA of 7.63/10.",
+    "source_document": "Screenshot_2026-12-10_141324.png",
+    "difficulty": "Easy",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q071",
+    "question": "What is the internship role, company and date range listed on the resume?",
+    "expected_answer": "AI Intern at Onetab, from August 2026 to present.",
+    "source_document": "Screenshot_2026-12-10_141324.png",
+    "difficulty": "Easy",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q072",
+    "question": "What retrieval and answer-quality techniques does the resume describe for the Multi-Agent RAG System?",
+    "expected_answer": "Hybrid retrieval (dense plus BM25 fused via RRF), cross-encoder reranking, per-user data isolation, and a confidence-scoring pipeline that triggers a live web-search fallback.",
+    "source_document": "Screenshot_2026-12-10_141324.png",
+    "difficulty": "Hard",
+    "question_type": "complex",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q073",
+    "question": "Which four tools are orchestrated by the LLM in the resume's RAG project, and how is intent detected?",
+    "expected_answer": "Currency conversion, math solving, email drafting and Spotify search; intent is detected via function-calling.",
+    "source_document": "Screenshot_2026-12-10_141324.png",
+    "difficulty": "Hard",
+    "question_type": "complex",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q074",
+    "question": "What observability and multi-tenancy measures does the resume list for the Multi-Agent RAG project?",
+    "expected_answer": "Langfuse for step-level debugging, plus multi-tenancy enforced with Supabase Row Level Security and Pinecone namespacing.",
+    "source_document": "Screenshot_2026-12-10_141324.png",
+    "difficulty": "Medium",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q075",
+    "question": "How does the Embedding-Based Recommendation System project make recommendations, and when was it done?",
+    "expected_answer": "Using pretrained Sentence-Transformers embeddings and cosine similarity to rank items (content-based, no labeled data), with tuned similarity thresholds balancing relevance and diversity; dated May 2026.",
+    "source_document": "Screenshot_2026-12-10_141324.png",
+    "difficulty": "Medium",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q076",
+    "question": "Order the three listed projects chronologically and say how many months separate the earliest from the latest.",
+    "expected_answer": "Real-Time Face Recognition (Nov 2025), Embedding-Based Recommendation (May 2026), Multi-Agent RAG (Aug 2026). Nine months separate Nov 2025 and Aug 2026.",
+    "source_document": "Screenshot_2026-12-10_141324.png",
+    "difficulty": "Medium",
+    "question_type": "reasoning",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q077",
+    "question": "Which two certifications are listed?",
+    "expected_answer": "'Supervised Machine Learning: Regression and Classification' from Coursera and 'Data Structures and Algorithms using Python' from Infosys Springboard.",
+    "source_document": "Screenshot_2026-12-10_141324.png",
+    "difficulty": "Medium",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q078",
+    "question": "Which classification approach is used in the resume's AI-based risk assessment model, and what inputs does it use?",
+    "expected_answer": "Decision-tree/Random Forest classification on object distance, velocity and trajectory, for real-time collision prediction.",
+    "source_document": "Screenshot_2026-12-10_141324.png",
+    "difficulty": "Medium",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q079",
+    "question": "Which DSA topics are listed in the resume's technical skills?",
+    "expected_answer": "Arrays, Strings, Linked Lists, Stacks, Trees, Hashing and Two Pointers.",
+    "source_document": "Screenshot_2026-12-10_141324.png",
+    "difficulty": "Easy",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q080",
+    "question": "Which computer vision library and technique does the face recognition project use to cope with varying lighting?",
+    "expected_answer": "OpenCV, with image preprocessing techniques to improve recognition accuracy under varying lighting.",
+    "source_document": "Screenshot_2026-12-10_141324.png",
+    "difficulty": "Medium",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q081",
+    "question": "What is the dominant colour of the building's facade in the photo?",
+    "expected_answer": "Pink/terracotta-orange sandstone with white decorative detailing.",
+    "source_document": "1796892976352_image.png",
+    "difficulty": "Easy",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": "Image-grounded: grade against the description your ingestion pipeline generated."
+  },
+  {
+    "id": "Q082",
+    "question": "Which famous landmark is shown in the photo?",
+    "expected_answer": "The Hawa Mahal (Palace of Winds) in Jaipur.",
+    "source_document": "1796892976352_image.png",
+    "difficulty": "Easy",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": "Image-grounded: passes only if the vision model names the monument; otherwise it should describe the ornate multi-storey facade with many small latticed windows."
+  },
+  {
+    "id": "Q083",
+    "question": "What architectural feature covers the building's face, and what accent colour appears on some windows?",
+    "expected_answer": "Many small, ornate, latticed (honeycomb-style) windows and balconies in tiers, with green shutters/doors on some windows.",
+    "source_document": "1796892976352_image.png",
+    "difficulty": "Medium",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q084",
+    "question": "What is the person standing at the front of the photo wearing, and what pose are they in?",
+    "expected_answer": "A black hooded sweatshirt/jacket and glasses, standing with arms crossed.",
+    "source_document": "1796892976352_image.png",
+    "difficulty": "Easy",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q085",
+    "question": "Besides the main subject, who else is visible in the photo?",
+    "expected_answer": "A crowd of visitors/tourists around the base of the building, including someone in a red cap, a woman in a headscarf and others in jackets.",
+    "source_document": "1796892976352_image.png",
+    "difficulty": "Medium",
+    "question_type": "simple",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q086",
+    "question": "From the sky and lighting in the photo, can you tell what the weather and time of day were?",
+    "expected_answer": "A clear blue sky with bright daylight, so it was daytime with clear weather.",
+    "source_document": "1796892976352_image.png",
+    "difficulty": "Medium",
+    "question_type": "reasoning",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q087",
+    "question": "Compare how the short overview and the full book describe the end of the Non-Cooperation Movement.",
+    "expected_answer": "Both say it ended after the Chauri Chaura violence. The overview gives only 'February 1922'; the book adds 5 February 1922 as the incident (22 policemen killed) and 12 February 1922 as the withdrawal date.",
+    "source_document": "Indian_Independence_Movement.pdf + _OceanofPDF_com_Indias_Struggle_for_independence_-_Bipan_Chandra.pdf",
+    "difficulty": "Medium",
+    "question_type": "cross-document",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q088",
+    "question": "What extra detail does the book give about the Dandi March beyond the overview's 240-mile Sabarmati-to-Dandi description?",
+    "expected_answer": "The overview gives 12 March to 6 April 1930, 240 miles from Sabarmati Ashram to Dandi. The book adds that Gandhi marched with seventy-eight Sabarmati Ashram members from Ahmedabad through Gujarat villages.",
+    "source_document": "Indian_Independence_Movement.pdf + _OceanofPDF_com_Indias_Struggle_for_independence_-_Bipan_Chandra.pdf",
+    "difficulty": "Medium",
+    "question_type": "cross-document",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q089",
+    "question": "The overview says the INC was founded on 28 December 1885 in Bombay. What does the book add about who founded it, and how it challenges a popular belief?",
+    "expected_answer": "The book says seventy-two political workers founded it, with A.O. Hume playing a role, and it calls the 'safety valve' theory of its origin a myth.",
+    "source_document": "Indian_Independence_Movement.pdf + _OceanofPDF_com_Indias_Struggle_for_independence_-_Bipan_Chandra.pdf",
+    "difficulty": "Hard",
+    "question_type": "cross-document",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q090",
+    "question": "Which came first, the Royal Indian Navy strike or the announcement of the Cabinet Mission, and what do the two documents say?",
+    "expected_answer": "The RIN strike (18 Feb 1946, Bombay, from the book) came a day before the 19 Feb 1946 announcement; the overview only dates both to 1946. The book notes the decision to send the Mission was taken on 22 Jan 1946.",
+    "source_document": "Indian_Independence_Movement.pdf + _OceanofPDF_com_Indias_Struggle_for_independence_-_Bipan_Chandra.pdf",
+    "difficulty": "Hard",
+    "question_type": "cross-document",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q091",
+    "question": "Where do the two history documents agree and differ on the Individual Satyagraha start?",
+    "expected_answer": "Both say Vinoba Bhave was the first individual satyagrahi in October 1940. The book adds the date of 17 October 1940 and that Nehru was second.",
+    "source_document": "Indian_Independence_Movement.pdf + _OceanofPDF_com_Indias_Struggle_for_independence_-_Bipan_Chandra.pdf",
+    "difficulty": "Medium",
+    "question_type": "cross-document",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q092",
+    "question": "What does each history document say about the 1935 Government of India Act?",
+    "expected_answer": "The overview says it expanded provincial self-governance but stopped short of full independence. The book adds an All-India Federation with princes' nominees, a franchise of about one-sixth of adults and defence and foreign affairs outside federal control.",
+    "source_document": "Indian_Independence_Movement.pdf + _OceanofPDF_com_Indias_Struggle_for_independence_-_Bipan_Chandra.pdf",
+    "difficulty": "Hard",
+    "question_type": "cross-document",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q093",
+    "question": "What death toll for Jallianwala Bagh appears in the knowledge base, and which document gives it?",
+    "expected_answer": "The book gives a Government estimate of 379 dead (with other estimates considerably higher). The short overview gives the date (13 April 1919) but no death toll.",
+    "source_document": "Indian_Independence_Movement.pdf + _OceanofPDF_com_Indias_Struggle_for_independence_-_Bipan_Chandra.pdf",
+    "difficulty": "Medium",
+    "question_type": "cross-document",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q094",
+    "question": "Combine both history sources: what was the Quit India Movement's launch date and slogan, and what labour strikes followed?",
+    "expected_answer": "It was launched on 8 August 1942 with the slogan 'Do or Die'; the leadership was arrested within hours. The book adds the AICC meeting at Gowalia Tank, a Tata Steel closure of thirteen days and an Ahmedabad textile strike of about three-and-a-half months.",
+    "source_document": "Indian_Independence_Movement.pdf + _OceanofPDF_com_Indias_Struggle_for_independence_-_Bipan_Chandra.pdf",
+    "difficulty": "Hard",
+    "question_type": "cross-document",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q095",
+    "question": "Does the short overview mention the Poona Pact, and where else is it covered?",
+    "expected_answer": "The overview does not mention it. The book covers it: separate electorates for the Depressed Classes were abandoned and reserved seats rose from 71 to 147.",
+    "source_document": "Indian_Independence_Movement.pdf + _OceanofPDF_com_Indias_Struggle_for_independence_-_Bipan_Chandra.pdf",
+    "difficulty": "Hard",
+    "question_type": "cross-document",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q096",
+    "question": "What are the two documents' accounts of the 1947 independence and Partition?",
+    "expected_answer": "The overview says independence came on 15 August 1947 with Nehru as first PM and Partition creating Pakistan. The book adds the 3 June 1947 Mountbatten Plan (Dominion Status for two states) and Gandhi's 14 June AICC appeal.",
+    "source_document": "Indian_Independence_Movement.pdf + _OceanofPDF_com_Indias_Struggle_for_independence_-_Bipan_Chandra.pdf",
+    "difficulty": "Medium",
+    "question_type": "cross-document",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q097",
+    "question": "What is the enrolment number of the person whose resume lists a CGPA of 7.63 and an AI internship at Onetab?",
+    "expected_answer": "0808CL231124 (Sawan Kushwah, as listed in the RaktSetu report).",
+    "source_document": "Screenshot_2026-12-10_141324.png + RaktSetu_Major_Project_Report__1_.docx",
+    "difficulty": "Medium",
+    "question_type": "cross-document",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q098",
+    "question": "Do the resume and the RaktSetu report name the same institution and branch?",
+    "expected_answer": "Yes. Both name IPS Academy, Indore (the report says Institute of Engineering and Science) and the CSE AI & ML (AIML) department.",
+    "source_document": "Screenshot_2026-12-10_141324.png + RaktSetu_Major_Project_Report__1_.docx",
+    "difficulty": "Medium",
+    "question_type": "cross-document",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q099",
+    "question": "Is the RaktSetu project listed among the projects on the resume?",
+    "expected_answer": "No. The resume lists the Multi-Agent RAG System, the Embedding-Based Recommendation System and the Real-Time Face Recognition System.",
+    "source_document": "Screenshot_2026-12-10_141324.png + RaktSetu_Major_Project_Report__1_.docx",
+    "difficulty": "Hard",
+    "question_type": "cross-document",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q100",
+    "question": "Compare how the resume's RAG project and RaktSetu's assistant apply retrieval-augmented ideas.",
+    "expected_answer": "The resume's Multi-Agent RAG uses hybrid dense+BM25 retrieval with RRF, cross-encoder reranking and a web-search fallback. RaktSetu's assistant follows the RAG pattern by putting platform rules, the compatibility table and an inventory summary into the system prompt, not by vector retrieval.",
+    "source_document": "Screenshot_2026-12-10_141324.png + RaktSetu_Major_Project_Report__1_.docx",
+    "difficulty": "Hard",
+    "question_type": "cross-document",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q101",
+    "question": "Is the monument in the photo discussed in the Bipan Chandra book?",
+    "expected_answer": "No. The book does not mention the Hawa Mahal.",
+    "source_document": "1796892976352_image.png + _OceanofPDF_com_Indias_Struggle_for_independence_-_Bipan_Chandra.pdf",
+    "difficulty": "Medium",
+    "question_type": "cross-document",
+    "answerable": true,
+    "notes": ""
+  },
+  {
+    "id": "Q102",
+    "question": "Which exact language model (name and version) does the RaktSetu assistant use?",
+    "expected_answer": "Not answerable: the report only references an LLM API via the LLM_MODEL environment variable and never names the model.",
+    "source_document": "RaktSetu_Major_Project_Report__1_.docx",
+    "difficulty": "Hard",
+    "question_type": "unanswerable",
+    "answerable": false,
+    "notes": ""
+  },
+  {
+    "id": "Q103",
+    "question": "How many real users have registered on the live RaktSetu site?",
+    "expected_answer": "Not answerable: the report states the live site uses demonstration data and gives no registration count.",
+    "source_document": "RaktSetu_Major_Project_Report__1_.docx",
+    "difficulty": "Medium",
+    "question_type": "unanswerable",
+    "answerable": false,
+    "notes": ""
+  },
+  {
+    "id": "Q104",
+    "question": "What field-extraction accuracy did the eligibility chat reach in testing?",
+    "expected_answer": "Not answerable: the report lists test cases but no accuracy metric for the chat extraction.",
+    "source_document": "RaktSetu_Major_Project_Report__1_.docx",
+    "difficulty": "Hard",
+    "question_type": "unanswerable",
+    "answerable": false,
+    "notes": ""
+  },
+  {
+    "id": "Q105",
+    "question": "What MAPE did an LSTM baseline get on the RaktSetu demand data?",
+    "expected_answer": "Not answerable: only Holt-Winters (5.2%) and seasonal-naive (5.7%) results are reported; no LSTM was run.",
+    "source_document": "RaktSetu_Major_Project_Report__1_.docx",
+    "difficulty": "Hard",
+    "question_type": "unanswerable",
+    "answerable": false,
+    "notes": ""
+  },
+  {
+    "id": "Q106",
+    "question": "What does the book say about the Kargil War of 1999?",
+    "expected_answer": "Not answerable: the book does not cover the Kargil War; it ends around Independence and its aftermath.",
+    "source_document": "_OceanofPDF_com_Indias_Struggle_for_independence_-_Bipan_Chandra.pdf",
+    "difficulty": "Medium",
+    "question_type": "unanswerable",
+    "answerable": false,
+    "notes": ""
+  },
+  {
+    "id": "Q107",
+    "question": "Which regiment number did Mangal Pandey serve in, according to the book?",
+    "expected_answer": "Not answerable: the book does not mention Mangal Pandey.",
+    "source_document": "_OceanofPDF_com_Indias_Struggle_for_independence_-_Bipan_Chandra.pdf",
+    "difficulty": "Hard",
+    "question_type": "unanswerable",
+    "answerable": false,
+    "notes": ""
+  },
+  {
+    "id": "Q108",
+    "question": "What budget did the British government allocate to the 1946 Cabinet Mission?",
+    "expected_answer": "Not answerable: neither history document gives any budget for the Cabinet Mission.",
+    "source_document": "Indian_Independence_Movement.pdf",
+    "difficulty": "Medium",
+    "question_type": "unanswerable",
+    "answerable": false,
+    "notes": ""
+  },
+  {
+    "id": "Q109",
+    "question": "What is Sawan Kushwah's GitHub username?",
+    "expected_answer": "Not answerable: the resume shows only a 'GitHub' link label, not the username or URL.",
+    "source_document": "Screenshot_2026-12-10_141324.png",
+    "difficulty": "Medium",
+    "question_type": "unanswerable",
+    "answerable": false,
+    "notes": ""
+  },
+  {
+    "id": "Q110",
+    "question": "What stipend does the Onetab internship pay?",
+    "expected_answer": "Not answerable: the resume does not mention any stipend or salary.",
+    "source_document": "Screenshot_2026-12-10_141324.png",
+    "difficulty": "Medium",
+    "question_type": "unanswerable",
+    "answerable": false,
+    "notes": ""
+  },
+  {
+    "id": "Q111",
+    "question": "Does the resume list Docker as a technical skill?",
+    "expected_answer": "No. Docker is not listed; the skills mention Python, Java, DSA topics, ML tools, Pandas/NumPy/Matplotlib, SQL, PostgreSQL, MongoDB, Git, GitHub, Jupyter and VS Code.",
+    "source_document": "Screenshot_2026-12-10_141324.png",
+    "difficulty": "Hard",
+    "question_type": "unanswerable",
+    "answerable": false,
+    "notes": ""
+  },
+  {
+    "id": "Q112",
+    "question": "What is the name of the person standing at the front of the photo?",
+    "expected_answer": "Not answerable: the image gives no caption or name, and a person cannot be named from appearance.",
+    "source_document": "1796892976352_image.png",
+    "difficulty": "Medium",
+    "question_type": "unanswerable",
+    "answerable": false,
+    "notes": ""
+  },
+  {
+    "id": "Q113",
+    "question": "In what year was the building in the photo constructed, and by whom?",
+    "expected_answer": "Not answerable from the documents: the photo carries no construction date or builder information.",
+    "source_document": "1796892976352_image.png",
+    "difficulty": "Medium",
+    "question_type": "unanswerable",
+    "answerable": false,
+    "notes": ""
+  },
+  {
+    "id": "Q114",
+    "question": "Which freedom fighter does the RaktSetu report cite as inspiration for its design?",
+    "expected_answer": "Not answerable: the RaktSetu report cites no freedom fighters; its references are medical, forecasting and software sources.",
+    "source_document": "RaktSetu_Major_Project_Report__1_.docx + Indian_Independence_Movement.pdf",
+    "difficulty": "Hard",
+    "question_type": "unanswerable",
+    "answerable": false,
+    "notes": ""
+  }
+]
