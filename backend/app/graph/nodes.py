@@ -76,11 +76,26 @@ async def cache_lookup(state: CognixState):
 @timed
 async def route_query(state: CognixState):
     w, t = get_stream_writer(), time.perf_counter()
-    r = await P.decide_route(state["query"], state["history"])
-    on = tool_settings.enabled_routes()
-    w(P.trace("Router", f"{r['route']}: {r.get('reason', '')} [optional tools on: {', '.join(on) if on else 'none'}]", t))
-    tools = tool_routing.plan(r) if tool_settings.any_enabled() else None
-    return {"route": r, "plan": r, "tools": tools}
+    q, history = state["query"], state["history"]
+    # Latency: "vector" is by far the most common route, and it needs the rewritten search queries next. So the rewrite
+    # LLM call starts NOW, at the same time as the router call, instead of after it (saves one LLM round trip, ~1 s).
+    # If the router picks another route the rewrite is simply dropped. Greetings never need one.
+    rewrite = None if P.is_chitchat(q) else asyncio.create_task(R.make_queries(q, history))
+    if rewrite is not None:
+        R.prewarm_pinecone()  # open the Pinecone connections in the background while the LLM calls run
+    try:
+        r = await P.decide_route(q, history)
+        on = tool_settings.enabled_routes()
+        w(P.trace("Router", f"{r['route']}: {r.get('reason', '')} [optional tools on: {', '.join(on) if on else 'none'}]", t))
+        tools = tool_routing.plan(r) if tool_settings.any_enabled() else None
+        out = {"route": r, "plan": r, "tools": tools}
+        if rewrite is not None and not tools and r.get("route") not in ("direct", "sql"):
+            out["subs"] = await rewrite  # the document route: its search queries are already (nearly) ready
+            rewrite = None
+        return out
+    finally:
+        if rewrite is not None:  # not the document route (or the router failed): the speculative call is not needed
+            rewrite.cancel()
 
 
 @timed
@@ -133,16 +148,29 @@ async def metadata_sql(state: CognixState):
 # ================================================================== document route: rewrite -> retrieve -> generate -> verify (-> widen -> retrieve ...)
 @timed
 async def rewrite_query(state: CognixState):
-    """Longer questions / follow-ups become standalone search queries (one LLM call; none for short first questions)."""
+    """Longer questions / follow-ups become standalone search queries (one LLM call; none for short first questions).
+    route_query normally prepares them already (in parallel with the router); this only runs the call if it did not."""
+    if state.get("subs"):
+        return {"subs": state["subs"]}  # unchanged; returned so the latency report shows the real number of queries
     return {"subs": await R.make_queries(state["query"], state["history"])}
 
 
 @timed
 async def retrieve_docs(state: CognixState):
     w, t, top_k = get_stream_writer(), time.perf_counter(), state["top_k"]
-    chunks, subs = await P.retrieve(state["query"], state["user_id"], top_k, state["history"], queries=state.get("subs"))
-    w(P.trace("Retriever", f"{len(chunks)} chunks (hybrid), top-k {top_k}, {len(subs)} sub-queries", t))
-    return {"chunks": [asdict(c) for c in chunks], "subs": subs, "attempt_t0": t}
+    pool = state.get("pool")
+    if pool is None:
+        # First search: ask for the WIDE list (RETRY_TOP_K) once. The first answer uses the best `top_k` of it; if the
+        # verifier asks for a wider search, the extra chunks are already here: no second embedding / Pinecone / keyword round.
+        fetched, subs = await P.retrieve(state["query"], state["user_id"], max(top_k, P.RETRY_TOP_K), state["history"],
+                                         queries=state.get("subs"))
+        pool = [asdict(c) for c in fetched]
+        note = ""
+    else:
+        subs, note = state.get("subs") or [], ", reused from the first search"
+    chunks = [Chunk(**c) for c in pool][:top_k]
+    w(P.trace("Retriever", f"{len(chunks)} chunks (hybrid), top-k {top_k}, {len(subs)} sub-queries{note}", t))
+    return {"chunks": [asdict(c) for c in chunks], "pool": pool, "subs": subs, "attempt_t0": t}
 
 
 @timed

@@ -8,6 +8,7 @@ from app.config import supabase
 from app.pipeline import run_pipeline
 from app.ingestion import ingest, delete_document, MAX_BYTES
 from app import conversations as convs
+from app.agents import retriever as retriever_mod
 from app import cache, multimodal, voice
 from app.tools import settings as tool_settings
 from app.tools.routes import build_router as build_tools_router
@@ -17,7 +18,9 @@ from app.tools.routes import build_router as build_tools_router
 async def lifespan(_app: FastAPI):
     print(f"[cache] Redis: {await cache.status()}")  # disabled | up | down -- visible in `docker compose logs backend`
     print(f"[tools] {tool_settings.status()}")  # which optional tools are switched on (all off by default)
+    warm = asyncio.create_task(retriever_mod.keep_pinecone_warm())  # keeps the Pinecone connections open (see retriever.py)
     yield
+    warm.cancel()
     await cache.close()
 
 
@@ -165,6 +168,7 @@ async def ingest_route(file: UploadFile, user_id: str = Depends(current_user)):
     try:
         return await ingest(user_id, file.filename or "upload", data)
     finally:  # the library changed (or may have, if indexing failed halfway): old cached answers must not be reused
+        retriever_mod.invalidate_doc_ids(user_id)
         await cache.bump_docs_version(user_id)
 
 
@@ -173,5 +177,6 @@ async def delete_document_route(doc_id: str, user_id: str = Depends(current_user
     try:
         await delete_document(user_id, valid_uuid(doc_id))
     finally:
+        retriever_mod.invalidate_doc_ids(user_id)
         await cache.bump_docs_version(user_id)  # same reason as in /ingest
     return {"deleted": doc_id}

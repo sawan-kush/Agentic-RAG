@@ -37,7 +37,8 @@ class CognixState(InputState, OutputState, total=False):
     need_web: bool                   # the direct answer asked for live data
     # document route
     subs: list[str]                  # rewritten standalone search queries
-    chunks: list[dict]               # retrieved chunks {text, doc_id, file_name, score}
+    chunks: list[dict]               # retrieved chunks {text, doc_id, file_name, score}: the ones the answer is written from
+    pool: list[dict]                 # the wider candidate list fetched once per question; the verifier retry widens `chunks` from it
     top_k: int
     attempt: int
     attempt_t0: float

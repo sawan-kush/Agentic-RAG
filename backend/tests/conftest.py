@@ -57,3 +57,13 @@ def run(coro):
 def make_jwt(exp_in: int = 3600) -> str:
     b64 = lambda d: base64.urlsafe_b64encode(json.dumps(d).encode()).rstrip(b"=").decode()
     return f"{b64({'alg': 'none'})}.{b64({'exp': int(time.time()) + exp_in, 'sub': 'u'})}.sig"
+
+
+import pytest as _pytest
+
+
+@_pytest.fixture(autouse=True)
+def _no_pinecone_prewarm(monkeypatch):
+    """The graph tests must never touch the network: the per-question Pinecone pre-warm is switched off for them."""
+    from app.agents import retriever
+    monkeypatch.setattr(retriever, "prewarm_pinecone", lambda: None)

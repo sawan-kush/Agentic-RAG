@@ -1,6 +1,7 @@
 """Saved chat history. Every function filters by user_id because the backend uses the
 service-role key (which bypasses Row Level Security)."""
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from app.config import supabase
 
@@ -40,17 +41,33 @@ async def save_exchange(user_id: str, conv_id: str | None, query: str, answer: s
     The two messages go in with one insert (both are saved or neither), and every column is given
     explicitly, so the database never has to guess a value."""
     def work():
-        cid, created = conv_id, False
-        if not cid:
-            cid = supabase.table("conversations").insert({"user_id": user_id, "title": make_title(query)}).execute().data[0]["id"]
+        now, cid, created = _now(), conv_id, False
+        if not cid:  # updated_at is set right here, so a new chat needs no separate "move to top" update afterwards
+            cid = supabase.table("conversations").insert(
+                {"user_id": user_id, "title": make_title(query), "updated_at": now}).execute().data[0]["id"]
             created = True
-        try:
+
+        def insert_messages():
             supabase.table("messages").insert([  # one insert; ids are assigned in list order
                 {"conversation_id": cid, "user_id": user_id, "role": "user", "text": query,
                  "sources": [], "trace": [], "verified": None},
                 {"conversation_id": cid, "user_id": user_id, "role": "ai", "text": answer,
                  "sources": sources, "trace": trace, "verified": verified},
             ]).execute()
+
+        def touch_conversation():  # moves an existing chat to the top of the sidebar
+            supabase.table("conversations").update({"updated_at": now}).eq("id", cid).eq("user_id", user_id).execute()
+
+        try:
+            if created:
+                insert_messages()
+            else:  # the two writes don't depend on each other: run them side by side (one round trip, not two)
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    inserted, touched = pool.submit(insert_messages), pool.submit(touch_conversation)
+                    touched_error = touched.exception()
+                    inserted.result()  # a failed message insert is a failed save
+                if touched_error:
+                    print(f"[chat] could not update the conversation time: {type(touched_error).__name__}: {touched_error}")
         except Exception:
             if created:  # never leave an empty chat behind in the sidebar
                 try:
@@ -58,8 +75,7 @@ async def save_exchange(user_id: str, conv_id: str | None, query: str, answer: s
                 except Exception:
                     pass
             raise
-        supabase.table("conversations").update({"updated_at": _now()}).eq("id", cid).eq("user_id", user_id).execute()
-        return cid  # (the update above moves this chat to the top of the sidebar)
+        return cid
     return await asyncio.to_thread(work)
 
 

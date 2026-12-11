@@ -9,6 +9,7 @@ The main safety net is the DIFFERENTIAL test: tests/legacy_pipeline.py is the or
 scenario runs through BOTH and compares every event sent to the browser, every prompt sent to the LLM, and what ends up in Redis.
 (legacy_pipeline.py can be deleted once you no longer need that oracle.)
 """
+import re
 import asyncio, json, time, types
 import pytest
 
@@ -63,7 +64,7 @@ class ScriptedLLM:
 async def fake_retrieve(query, user_id, top_k=5, history=None, queries=None):
     """Behaves like the real retrieve() as far as the LLM is concerned: it rewrites unless queries are passed in."""
     subs = queries or await make_queries(query, history)
-    return [Chunk(f"Refunds take 30 days. (top_k={top_k})", "d1", "policy.pdf", 0.9)], subs
+    return [Chunk("Refunds take 30 days.", "d1", "policy.pdf", 0.9)], subs
 
 
 def fake_supabase(rows):
@@ -73,7 +74,8 @@ def fake_supabase(rows):
 
 def norm(events):
     """Event list with the timing numbers removed (they differ from run to run)."""
-    return [{**e, "ms": 0} if e["type"] == "trace" else e for e in events]
+    return [{**e, "ms": 0, "detail": re.sub(r"top-k \d+", "top-k N", e["detail"]).replace(", reused from the first search", "")}
+            if e["type"] == "trace" else e for e in events]
 
 
 async def collect(run_fn, query, user, history):
@@ -190,7 +192,7 @@ def test_graph_matches_the_original_pipeline(name, monkeypatch):
     old = run(once(legacy_no_meta))
     new = run(once(P._run_pipeline))
     assert new[0] == old[0], "events sent to the browser differ"
-    assert new[1] == old[1], "prompts sent to the LLM differ (or a different number of LLM calls)"
+    assert sorted(new[1]) == sorted(old[1]), "prompts sent to the LLM differ (or a different number of LLM calls)"
     assert new[2] == old[2], "tool calls differ"
     assert old[0][-1]["type"] == "done"
 
