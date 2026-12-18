@@ -2,13 +2,11 @@ import os, time
 from dataclasses import dataclass
 from dotenv import load_dotenv
 from supabase import create_client
-from pinecone import Pinecone
 from google import genai
 from google.genai import types
 from groq import AsyncGroq
 from llama_index.core import Settings
 from llama_index.embeddings.google_genai import GoogleGenAIEmbedding
-from llama_index.vector_stores.pinecone import PineconeVectorStore
 from app.cached_embedding import CachedEmbedding
 from app.quota_retry import is_transient_google_error, retry_after_seconds
 
@@ -23,7 +21,7 @@ GROQ_MODEL = (
 print(f"[llm-config] Gemini model: {GEMINI_MODEL}")
 print(f"[llm-config] Groq fallback model: {GROQ_MODEL}")
 EMBED_MODEL = os.getenv("EMBED_MODEL", "gemini-embedding-001")
-EMBED_DIM = 1536  # must match the Pinecone index dimension
+EMBED_DIM = 1536  # must match chunks.embedding vector(1536) in supabase/schema.sql
 # Part of every Redis cache key, so changing a model in .env can never serve answers made by the old one.
 MODEL_SALT = f"{GEMINI_MODEL}|{GROQ_MODEL}|{EMBED_MODEL}|{EMBED_DIM}"
 
@@ -38,7 +36,7 @@ GEMINI_LIVE_MODEL = os.getenv("GEMINI_LIVE_MODEL") or "gemini-3.8-live"         
 GEMINI_LIVE_VOICE = os.getenv("GEMINI_LIVE_VOICE") or "Kore"
 
 # ---- Embeddings: Gemini only (Groq has no embedding models, and vectors from
-# different models can't be mixed in one index, so there is no fallback here) ----
+# different models can't be mixed in one column, so there is no fallback here) ----
 # CachedEmbedding keeps vectors in Redis (a no-op when REDIS_URL is empty), so no text is embedded twice.
 Settings.embed_model = CachedEmbedding(
     GoogleGenAIEmbedding(
@@ -142,7 +140,6 @@ class FallbackLLM:
 llm = FallbackLLM()
 
 # Service-role client: bypasses RLS, so we ALWAYS filter by the verified user id ourselves.
+# One Supabase project (Mumbai) now holds everything: auth, documents, chat history, chunk text, pgvector vectors and the
+# full-text index. There is no separate vector database any more.
 supabase = create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_ROLE_KEY"])
-
-pinecone_index = Pinecone(api_key=os.environ["PINECONE_API_KEY"]).Index(os.environ["PINECONE_INDEX"])
-vector_store = PineconeVectorStore(pinecone_index=pinecone_index)

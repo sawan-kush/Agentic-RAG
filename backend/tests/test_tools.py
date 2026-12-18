@@ -24,6 +24,7 @@ def tools_off(monkeypatch):
     for flag in ("SQL_ENABLED", "PYTHON_ENABLED", "WEB_SEARCH_ENABLED", "WEB_SCRAPE_ENABLED"):
         monkeypatch.setattr(S, flag, False)
     monkeypatch.setattr(S, "SQL_ALLOWED_TABLES", ["documents", "conversations"])
+    monkeypatch.setattr(S, "SQL_TOOL_ALLOWED_USER_IDS", {"u", "user-1"})   # the business-SQL allow-list: these test accounts are authorized
     monkeypatch.setattr(sql_tool, "_schema_memo", None)
     monkeypatch.setattr(web_tool, "_robots", {})
     from app.tools import common

@@ -2,7 +2,7 @@
 and each one is independent: turning one on never turns another on.
 
 With every flag off, the router prompt and the pipeline behave exactly as they did before these tools existed."""
-import os
+import os, re, uuid
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -44,24 +44,51 @@ SQL_ALLOW_NON_RLS = _flag("SQL_ALLOW_TABLES_WITHOUT_RLS")
 SQL_SCHEMA_TTL = _int("SQL_SCHEMA_CACHE_TTL", 600, 0, 86400)
 
 
-# Only explicitly approved Supabase Auth user IDs can use
-# the business Text-to-SQL tool.
+# Only explicitly approved Supabase Auth user IDs (UUIDs) can use the business Text-to-SQL tool.
 #
-# Empty allow-list = nobody is authorized (fail closed).
-# Configure this only in the backend environment.
-# Never expose it through NEXT_PUBLIC_* variables.
+# Configure SQL_TOOL_ALLOWED_USER_IDS in the BACKEND environment only (Render -> Environment, or backend/.env):
+#   SQL_TOOL_ALLOWED_USER_IDS=3f2b8c1e-...,9a7d41b0-...      (comma, space or newline separated; upper/lower case both fine)
+# Empty list = nobody is authorized (fail closed). Never expose it through NEXT_PUBLIC_* variables.
+# Changing it needs a restart of the backend (Render restarts the service by itself when you save an environment variable).
 
-SQL_TOOL_ALLOWED_USER_IDS = set(
-    _list("SQL_TOOL_ALLOWED_USER_IDS")
-)
+# The one message every unauthorized user gets, word for word.
+SQL_DENIED_MESSAGE = "You don't have permission to access this data. Please request access from the administrator."
+
+
+def canonical_user_id(value) -> str:
+    """The lower-case, hyphenated form of a UUID ('{ABC...}' and 'abc...' without hyphens work too); anything else, lower-cased."""
+    text = str(value or "").strip().strip("{}").lower()
+    try:
+        return str(uuid.UUID(text))
+    except ValueError:
+        return text
+
+
+def _uuid_set(name: str) -> set[str]:
+    out: set[str] = set()
+    for raw in re.split(r"[,;\s]+", os.getenv(name) or ""):
+        if not raw:
+            continue
+        canon = canonical_user_id(raw)
+        try:
+            uuid.UUID(canon)
+        except ValueError:
+            print(f"[sql] ignoring {name} entry that is not a UUID: {raw[:12]!r}...")
+            continue
+        out.add(canon)
+    return out
+
+
+SQL_TOOL_ALLOWED_USER_IDS = _uuid_set("SQL_TOOL_ALLOWED_USER_IDS")
+
+if SQL_ENABLED and not SQL_TOOL_ALLOWED_USER_IDS:
+    print("[sql] the SQL tool is enabled but SQL_TOOL_ALLOWED_USER_IDS is empty: nobody can use it until you add a user UUID.")
 
 
 def sql_user_allowed(user_id: str) -> bool:
-    """Check whether a verified Supabase Auth user can use business SQL."""
-    return bool(
-        user_id
-        and user_id.strip().lower() in SQL_TOOL_ALLOWED_USER_IDS
-    )
+    """True only when this verified Supabase Auth user id is on the allow-list. Called on the server before the tool is chosen,
+    again when the tool starts, and again right before a query is sent to the database."""
+    return bool(user_id) and canonical_user_id(user_id) in SQL_TOOL_ALLOWED_USER_IDS
 
 
 # ------------------------------------------------------------------

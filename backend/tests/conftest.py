@@ -1,4 +1,4 @@
-"""Test setup. No API keys or network needed: Gemini, Groq, Supabase and Pinecone are faked.
+"""Test setup. No API keys or network needed: Gemini, Groq and Supabase are faked.
 
 By default Redis is faked in memory (fakeredis). To run the SAME tests against a real Redis instead:
     TEST_REDIS_URL=redis://localhost:6379/15 python -m pytest
@@ -9,11 +9,8 @@ import pytest
 
 # --- environment must be set BEFORE app.config is imported (it reads it on import) ---
 os.environ.update(GEMINI_API_KEY="test", GROQ_API_KEY="test", SUPABASE_URL="http://localhost:54321",
-                  SUPABASE_SERVICE_ROLE_KEY="aaa.bbb.ccc", PINECONE_API_KEY="test", PINECONE_INDEX="test")
+                  SUPABASE_SERVICE_ROLE_KEY="aaa.bbb.ccc")
 os.environ["REDIS_URL"] = ""  # app.cache is switched on per test by the fixture below
-
-import pinecone  # config.py would call Pinecone over the network when imported
-pinecone.Pinecone.Index = lambda self, *a, **k: type("FakeIndex", (), {})()
 
 from app import cache  # noqa: E402
 
@@ -57,13 +54,3 @@ def run(coro):
 def make_jwt(exp_in: int = 3600) -> str:
     b64 = lambda d: base64.urlsafe_b64encode(json.dumps(d).encode()).rstrip(b"=").decode()
     return f"{b64({'alg': 'none'})}.{b64({'exp': int(time.time()) + exp_in, 'sub': 'u'})}.sig"
-
-
-import pytest as _pytest
-
-
-@_pytest.fixture(autouse=True)
-def _no_pinecone_prewarm(monkeypatch):
-    """The graph tests must never touch the network: the per-question Pinecone pre-warm is switched off for them."""
-    from app.agents import retriever
-    monkeypatch.setattr(retriever, "prewarm_pinecone", lambda: None)

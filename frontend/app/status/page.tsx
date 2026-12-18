@@ -42,7 +42,7 @@ export default function Status() {
         </div>
       </div>
       <button onClick={check} disabled={state.kind === "checking"} className="focus-ring rounded-full border border-[var(--line-strong)] bg-[var(--panel)] px-5 py-2 text-sm font-medium shadow-[var(--shadow-sm)] hover:border-[var(--ink-2)] disabled:opacity-50">Check again</button>
-      <p className="text-sm text-[var(--muted)]">This only checks the app’s own server. The AI services it relies on (Gemini, Groq, Pinecone, Supabase) have their own status pages.</p>
+      <p className="text-sm text-[var(--muted)]">This only checks the app’s own server. The AI services it relies on (Gemini, Groq, Supabase) have their own status pages.</p>
     </PageShell>
   );
 }

@@ -273,7 +273,7 @@ async def already_indexed(user_id: str, url: str) -> dict | None:
 
 
 async def index_pages(user_id: str, pages: list[Extracted], start_url: str) -> dict:
-    """Runs the pages through app.ingestion.ingest (chunk -> embed -> Pinecone + Postgres). Raises HTTPException from ingest
+    """Runs the pages through app.ingestion.ingest (chunk -> embed -> Postgres/pgvector). Raises HTTPException from ingest
     (for example the 20-document limit); the callers decide how to show it."""
     from app.ingestion import ingest  # imported here: ingestion pulls in the PDF/Word readers, only needed when indexing
     dup = await already_indexed(user_id, start_url)

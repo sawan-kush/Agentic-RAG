@@ -21,8 +21,7 @@ from app.tools import settings as tool_settings, routing as tool_routing, orches
 from app.tools.common import ToolResult
 from app.graph.state import CognixState
 
-DENIED_TEXT = ("Access denied. You don't have permission to access the business SQL database. "
-               "Please contact the account owner to request access.")
+DENIED_TEXT = tool_settings.SQL_DENIED_MESSAGE  # the exact sentence an unauthorized user sees (defined once, in tools/settings.py)
 
 
 def timed(fn):
@@ -81,8 +80,6 @@ async def route_query(state: CognixState):
     # LLM call starts NOW, at the same time as the router call, instead of after it (saves one LLM round trip, ~1 s).
     # If the router picks another route the rewrite is simply dropped. Greetings never need one.
     rewrite = None if P.is_chitchat(q) else asyncio.create_task(R.make_queries(q, history))
-    if rewrite is not None:
-        R.prewarm_pinecone()  # open the Pinecone connections in the background while the LLM calls run
     try:
         r = await P.decide_route(q, history)
         on = tool_settings.enabled_routes()
@@ -161,7 +158,7 @@ async def retrieve_docs(state: CognixState):
     pool = state.get("pool")
     if pool is None:
         # First search: ask for the WIDE list (RETRY_TOP_K) once. The first answer uses the best `top_k` of it; if the
-        # verifier asks for a wider search, the extra chunks are already here: no second embedding / Pinecone / keyword round.
+        # verifier asks for a wider search, the extra chunks are already here: no second embedding / vector / keyword round.
         fetched, subs = await P.retrieve(state["query"], state["user_id"], max(top_k, P.RETRY_TOP_K), state["history"],
                                          queries=state.get("subs"))
         pool = [asdict(c) for c in fetched]

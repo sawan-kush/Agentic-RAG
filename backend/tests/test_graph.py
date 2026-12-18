@@ -1,6 +1,6 @@
 """Tests for the LangGraph orchestration layer (app/graph/). Run from the backend folder:  python -m pytest tests/test_graph.py -v
 
-ALL OF THESE ARE MOCKED TESTS: Gemini, Groq, Pinecone, Supabase, the web, the SQL database and the sandbox are fakes, and
+ALL OF THESE ARE MOCKED TESTS: Gemini, Groq, Supabase, the web, the SQL database and the sandbox are fakes, and
 Redis is fakeredis. They prove the WIRING (routing, retries, parallelism, streaming, caching, state) and that the graph
 behaves exactly like the original pipeline for the same inputs. They do NOT prove anything about the real services:
 for that run scripts/real_smoke_test.py with your own keys.
@@ -388,11 +388,11 @@ def test_a_failing_node_surfaces_the_error_like_before(monkeypatch):
     setup_world(monkeypatch, {}, ())
 
     async def boom(*a, **k):
-        raise RuntimeError("pinecone exploded")
+        raise RuntimeError("vector search exploded")
     for mod in (P, L):
         monkeypatch.setattr(mod, "retrieve", boom)
     for run_fn in (L.run_pipeline, P.run_pipeline):
-        with pytest.raises(RuntimeError, match="pinecone exploded"):
+        with pytest.raises(RuntimeError, match="vector search exploded"):
             run(collect(run_fn, "refund policy?", "u1", None))
 
 
@@ -413,7 +413,7 @@ def test_sql_denied_runs_no_tool_at_all(monkeypatch):
     tf = tool_fakes()
     setup_world(monkeypatch, dict(router={"route": "database", "tools": ["vector", "python"]}), ("SQL_ENABLED", "PYTHON_ENABLED"), allowed=False, tf=tf)
     events = run(collect(P.run_pipeline, "orders today", "u1", None))
-    assert tf.calls == [] and "Access denied" in text_of(events)
+    assert tf.calls == [] and text_of(events) == S.SQL_DENIED_MESSAGE
     assert events[-1] == {"type": "done", "sources": []}
 
 
@@ -516,7 +516,7 @@ def test_http_chat_reports_a_graph_failure_exactly_like_before_and_saves_nothing
     setup_world(monkeypatch, {}, ())
 
     async def boom(*a, **k):
-        raise RuntimeError("pinecone exploded")
+        raise RuntimeError("vector search exploded")
     monkeypatch.setattr(P, "retrieve", boom)
     events = http.chat("What is the refund policy?")
     assert events[-2] == {"type": "replace", "text": "Something went wrong while answering. Please try again."}

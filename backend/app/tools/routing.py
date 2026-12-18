@@ -24,8 +24,10 @@ def menu() -> dict | None:
         return None
     lines, keys = [], []
     if "database" in routes:
-        lines.append(f'- "database": needs figures or records computed from the user\'s own database tables ({", ".join(S.SQL_ALLOWED_TABLES)}): '
-                     f'counts, totals, rankings, trends (not the content of uploaded documents)')
+        lines.append(f'- "database": asks about the BUSINESS DATA stored in the database tables ({", ".join(S.SQL_ALLOWED_TABLES)}): '
+                     f'how many / how much / which / top / list / average / trend questions about sales, products sold, orders, customers, '
+                     f'payments, revenue, profit, stock, categories, or anything that is counted or totalled from records '
+                     f'(NOT the content of uploaded documents, and NOT general knowledge)')
     if "python" in routes:
         lines.append('- "python": needs exact calculation, symbolic maths (derivatives, integrals, equations, differential equations), '
                      'statistics, data analysis, or a chart / plot / graph')
@@ -52,6 +54,9 @@ _BIZ = re.compile(r"\b(sales?|sold|sell(?:ing)?|revenue|profit|orders?|customers
                   r"transactions?|products?|employees?|payments?|expenses?|income|salar(?:y|ies))\b", re.I)
 _NOW = re.compile(r"\b(?:last|this|past|previous)\s+(?:week|month|quarter|year)\b|\b(?:today|yesterday)\b|\b(?:my|our)\b|"
                   rf"\b{_MONTHS}\b(?!\s*,?\s*1\d{{3}}\b)", re.I)
+_AGG = re.compile(r"\b(how (?:many|much)|total|totals|sum|average|avg|mean|count|number of|top\s*\d*|best[- ]selling|worst|highest|lowest|"
+                  r"most|least|biggest|largest|smallest|rank(?:ing|ed)?|breakdown|trend|per (?:day|week|month|category|product|city|state)|"
+                  r"list|show|which|compare|growth)\b", re.I)
 _PRICE = re.compile(r"\b(prices?|pricing|costs?|mrp|in stock|stock level)\b", re.I)
 _DOC_WORDS = re.compile(r"\b(documents?|files?|pdfs?|uploads?|uploaded|photos?|images?|chapters?|books?)\b", re.I)
 _MATH_WORDS = re.compile(
@@ -71,7 +76,7 @@ def hint(query: str) -> list[str] | None:
     found = []
     if "database" in on and not _DOC_WORDS.search(q):
         tables = [t for t in S.SQL_ALLOWED_TABLES if t not in ("documents", "conversations") and re.search(rf"\b{re.escape(t)}\b", q, re.I)]
-        if _DB_EXPLICIT.search(q) or tables or (_BIZ.search(q) and _NOW.search(q)):
+        if _DB_EXPLICIT.search(q) or tables or (_BIZ.search(q) and (_NOW.search(q) or _AGG.search(q))):
             found.append("database")
         elif _PRICE.search(q):
             found += ["database", "vector"]  # a price / stock question may be in the database OR the documents: ask both, in parallel

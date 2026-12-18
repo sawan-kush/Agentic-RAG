@@ -35,7 +35,7 @@ flowchart TD
 | `cache_lookup` / `finalize` | Redis answer cache: lookup, and store-then-`done` (`pipeline.answer_cache_key`, `cache_ttl`) |
 | `route_query` | LLM router + regex backstop + documents-first override (`pipeline.decide_route`) |
 | `rewrite_query` | standalone search queries (`retriever.make_queries`); skipped LLM call for short first questions |
-| `retrieve_docs` | Pinecone dense + Postgres full-text, merged with RRF (`retriever.retrieve`) |
+| `retrieve_docs` | pgvector dense + Postgres full-text, merged with RRF (`retriever.retrieve`) |
 | `generate_answer` | streamed draft, `[[GENERAL]]` handling (`pipeline.stream_docs_first`) |
 | `verify_answer` / `widen_search` | grounding check; one retry with top-k 12 |
 | `sql_denied` | business-SQL authorization, checked **before** any tool runs; fails closed |
@@ -79,7 +79,7 @@ document text and prompts and are stored by a third party.** Keep it off for pri
 
 ## Testing
 
-- `python -m pytest` : everything is **mocked** (fake LLMs / Pinecone / Supabase / web / sandbox, fakeredis).
+- `python -m pytest` : everything is **mocked** (fake LLMs / Supabase / web / sandbox, fakeredis).
   `tests/test_graph.py` includes a differential test that runs the ORIGINAL pipeline (`tests/legacy_pipeline.py`) and the graph
   side by side on 27 scenarios and compares every event, every LLM prompt, tool calls and Redis contents.
 - `python scripts/real_smoke_test.py --user-id <id> --doc-question "..."` : **real** services, real quota. Prints the actual node path,

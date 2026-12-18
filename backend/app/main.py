@@ -18,9 +18,7 @@ from app.tools.routes import build_router as build_tools_router
 async def lifespan(_app: FastAPI):
     print(f"[cache] Redis: {await cache.status()}")  # disabled | up | down -- visible in `docker compose logs backend`
     print(f"[tools] {tool_settings.status()}")  # which optional tools are switched on (all off by default)
-    warm = asyncio.create_task(retriever_mod.keep_pinecone_warm())  # keeps the Pinecone connections open (see retriever.py)
     yield
-    warm.cancel()
     await cache.close()
 
 
