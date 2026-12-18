@@ -2,7 +2,7 @@
 
 A failed indexing attempt keeps its document row, source file, extracted text and content hash.
 Successful embedding batches remain in Redis. Re-uploading the exact same file reuses the
-same document id, cleans any partial Pinecone/Postgres index state, and reuses cached vectors.
+same document id, cleans any partial chunk rows (text + pgvector embedding), and reuses cached vectors.
 """
 from __future__ import annotations
 
@@ -19,11 +19,12 @@ from fastapi import HTTPException
 from pypdf import PdfReader
 from docx import Document as DocxDocument
 from docx.text.paragraph import Paragraph
-from llama_index.core import Document, VectorStoreIndex, StorageContext
+from llama_index.core import Document, Settings
+from llama_index.core.schema import MetadataMode
 from llama_index.core.node_parser import SentenceSplitter
 
-from app import multimodal
-from app.config import pinecone_index, supabase, vector_store
+from app import chunk_store, multimodal
+from app.config import supabase
 from app.quota_retry import is_transient_google_error
 
 MAX_BYTES = 10 * 1024 * 1024  # User's per-file limit remains 10 MB.
@@ -135,20 +136,13 @@ def _upsert_storage(path: str, data: bytes, mime: str) -> None:
 
 
 def _remove_partial_index(doc_id: str) -> list[str]:
-    """Try to remove both vector and keyword-index rows; return names of failed cleanup steps."""
+    """Try to remove this document's chunk rows (text, vector and keyword index are one row); return names of failed cleanup steps."""
     failures: list[str] = []
     try:
-        delete_vectors(doc_id)
-    except Exception as exc:
-        failures.append("Pinecone vectors")
-        print(f"[cleanup] Pinecone vectors for {doc_id} failed: {type(exc).__name__}: {exc}")
-
-    try:
-        supabase.table("chunks").delete().eq("doc_id", doc_id).execute()
+        delete_chunks(doc_id)
     except Exception as exc:
         failures.append("Postgres chunks")
         print(f"[cleanup] PostgreSQL chunks for {doc_id} failed: {type(exc).__name__}: {exc}")
-
     return failures
 
 
@@ -302,7 +296,7 @@ async def _ingest_locked(
             )
             record_saved = True
 
-        # Deterministic node ids: every Pinecone id is {doc_id}#{chunk_number}.
+        # Deterministic node ids: every chunk id is {doc_id}#{chunk_number}.
         doc = Document(
             text=text,
             id_=doc_id,
@@ -315,38 +309,26 @@ async def _ingest_locked(
             chunk_overlap=CHUNK_OVERLAP,
         ).get_nodes_from_documents([doc])
 
-        for index, node in enumerate(nodes):
-            node.id_ = str(index)
-
         if not nodes:
             raise ValueError("No chunks were produced from the extracted document text.")
 
-        # CachedEmbedding splits this call into token-bounded batches and commits each
-        # successful batch to Redis before moving to the next one.
-        await asyncio.to_thread(
-            VectorStoreIndex,
-            nodes,
-            storage_context=StorageContext.from_defaults(vector_store=vector_store),
-        )
+        # The text that is embedded is the node's EMBED view ("file_name: <name>\n\n<chunk>"), exactly what the old
+        # VectorStoreIndex embedded, so new vectors stay compatible with the ones migrated from Pinecone.
+        # CachedEmbedding splits this call into token-bounded batches and commits each successful batch to Redis
+        # before moving to the next one.
+        embed_inputs = [node.get_content(metadata_mode=MetadataMode.EMBED) for node in nodes]
+        vectors = await asyncio.to_thread(Settings.embed_model.get_text_embedding_batch, embed_inputs)
 
-        # Save text chunks for the keyword-search half of hybrid retrieval.
+        # One row per chunk: text + embedding (pgvector) + generated full-text column. The document stays 'processing'
+        # (invisible to search) until every chunk is saved and the status flips to 'completed'.
         rows = [
-            {
-                "id": f"{doc_id}#{index}",
-                "doc_id": doc_id,
-                "user_id": user_id,
-                "file_name": display_name,
-                "content": node.get_content(),
-            }
-            for index, node in enumerate(nodes)
+            chunk_store.chunk_row(doc_id, user_id, display_name, index, node.get_content(), vector)
+            for index, (node, vector) in enumerate(zip(nodes, vectors))
         ]
 
         def save_chunks_and_complete():
-            for start in range(0, len(rows), 200):
-                # Upsert is safe on retry because chunk IDs are deterministic.
-                supabase.table("chunks").upsert(
-                    rows[start:start + 200], on_conflict="id"
-                ).execute()
+            # Upsert is safe on retry because chunk IDs are deterministic.
+            chunk_store.upsert_chunks(rows)
             supabase.table("documents").update({
                 "chunk_count": len(nodes),
                 "ingestion_status": "completed",
@@ -431,22 +413,16 @@ async def _ingest_locked(
         ) from exc
 
 
-def delete_vectors(doc_id: str):
-    """Delete all Pinecone vector IDs with the deterministic document prefix."""
-    namespace = getattr(vector_store, "namespace", None) or ""
-    ids = []
-    for page in pinecone_index.list(prefix=f"{doc_id}#", namespace=namespace):
-        items = getattr(page, "vectors", page)
-        ids.extend([item if isinstance(item, str) else item.id for item in items])
-    for start in range(0, len(ids), 1000):
-        pinecone_index.delete(ids=ids[start:start + 1000], namespace=namespace)
+def delete_chunks(doc_id: str):
+    """Delete every chunk row (text, vector, keyword index) of one document."""
+    chunk_store.delete_chunks(doc_id)
 
 
 def remove_everything(doc_id: str, storage_path: str):
     """Permanent cleanup used only when a document is explicitly deleted."""
     failures = []
     for label, action in (
-        ("Pinecone", lambda: delete_vectors(doc_id)),
+        ("Chunks", lambda: delete_chunks(doc_id)),
         ("Storage", lambda: supabase.storage.from_("documents").remove([storage_path])),
         ("Postgres", lambda: supabase.table("documents").delete().eq("id", doc_id).execute()),
     ):
@@ -470,11 +446,11 @@ async def delete_document(user_id: str, doc_id: str):
     if not rows:
         raise HTTPException(404, "Document not found.")
 
-    # Remove vectors first. If Pinecone is unavailable, keep the DB row so deletion can be retried.
+    # Remove the chunks first. If that fails, keep the document row so deletion can be retried.
     try:
-        await asyncio.to_thread(delete_vectors, doc_id)
+        await asyncio.to_thread(delete_chunks, doc_id)
     except Exception as exc:
-        print(f"[delete] Pinecone failed: {type(exc).__name__}: {exc}")
+        print(f"[delete] chunk removal failed: {type(exc).__name__}: {exc}")
         raise HTTPException(502, "Couldn't remove the document from the search index. Please try again.")
 
     try:

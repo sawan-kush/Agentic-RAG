@@ -1,18 +1,19 @@
-"""Agent 2: Retrieval & Query Engine -- HYBRID search.
+"""Agent 2: Retrieval & Query Engine -- HYBRID search, entirely inside one Supabase (Postgres) database.
 
 Two searches run side by side and their ranked lists are merged:
-  1. Dense / semantic search: Pinecone (finds chunks that MEAN the same thing)
-  2. Keyword search: Supabase Postgres full-text search (finds chunks with the same WORDS,
+  1. Dense / semantic search: pgvector (`match_chunks` SQL function; finds chunks that MEAN the same thing)
+  2. Keyword search: Postgres full-text search (`search_chunks` SQL function; finds chunks with the same WORDS,
      e.g. product codes, names, rare terms that embeddings often miss)
 The merge uses Reciprocal Rank Fusion (RRF): a chunk's score is the sum of 1/(60 + rank)
 over every list it appears in, so chunks that rank well in BOTH lists float to the top.
+(The SQL function `hybrid_search_chunks` does the same fusion for a single query; the app fuses in Python because it merges
+the lists of ALL rewritten sub-queries at once.)
 """
-import asyncio, json, os, re, threading, time
+import asyncio, re, time
 from dataclasses import dataclass, replace
 from llama_index.core import Settings
-from llama_index.core.vector_stores import MetadataFilters, MetadataFilter, FilterOperator, VectorStoreQuery
 from app import cache
-from app.config import vector_store, supabase, pinecone_index, EMBED_DIM
+from app.config import supabase
 from app.agents.router import ask_json, format_history
 
 RRF_K = 60  # standard RRF constant; larger = flatter weighting between ranks
@@ -26,113 +27,35 @@ class Chunk:
     score: float
 
 
-# A ranked list is a list of (chunk_key, Chunk). The key '{doc_id}#{chunk_number}' is the same
-# in Pinecone and in the Postgres `chunks` table, which is how RRF knows two hits are the same chunk.
+# A ranked list is a list of (chunk_key, Chunk). The key '{doc_id}#{chunk_number}' is the id of the row in the Postgres
+# `chunks` table, which is how RRF knows a dense hit and a keyword hit are the same chunk.
 Ranked = list[tuple[str, Chunk]]
-
-
-# ---- keeping the Pinecone connections warm
-# EXPERIMENTAL and OFF by default: in a real run the extra background connections competed with the real queries.
-# Measured: a Pinecone query takes ~0.3 s on an open connection but 1.4-1.7 s when it has to open a new one. Questions come
-# tens of seconds apart and the idle connections are closed in between, so almost every question paid the connection cost on
-# all 3 parallel searches. A tiny query on 3 connections at once (the number of sub-queries) keeps them open.
-KEEPALIVE_SECONDS = float(os.getenv("PINECONE_KEEPALIVE_SECONDS", "0"))    # OFF by default (it made things worse in a real test); e.g. 20 to try it
-KEEPALIVE_ACTIVE_WINDOW = 600.0   # only while someone used search in the last 10 minutes (each ping costs read units)
-WARM_CONNECTIONS = 3
-_last_search = 0.0
-_conn_touched = 0.0               # last time a Pinecone call finished: the connections were certainly open then
-PREWARM_IF_IDLE = 5.0             # per question: re-open connections only if Pinecone was not used in the last few seconds
-_prewarm_tasks: set = set()
-
-
-def _ping_pinecone() -> None:
-    pinecone_index.query(vector=[0.01] * EMBED_DIM, top_k=1, filter={"user_id": {"$eq": "__keepalive__"}})
-
-
-async def warm_pinecone() -> None:
-    """Opens WARM_CONNECTIONS connections to Pinecone at once. Never raises: warming is only an optimisation.
-    A ping that takes > 0.8 s means the connections had been closed and had to be opened again (an open one takes ~0.3 s)."""
-    global _conn_touched
-    t = time.perf_counter()
-    try:
-        await asyncio.gather(*(asyncio.to_thread(_ping_pinecone) for _ in range(WARM_CONNECTIONS)))
-    except Exception as e:
-        print(f"[retriever] pinecone warm-up skipped: {type(e).__name__}: {e}")
-        return
-    _conn_touched = time.monotonic()
-    took = time.perf_counter() - t
-    if took > 0.8:
-        print(f"[retriever] Pinecone connections were closed: re-opened in {took:.1f}s")
-
-
-def prewarm_pinecone() -> None:
-    """Called at the START of every document question (see route_query). While the router / rewrite LLM calls and the
-    embedding are running (about 2 s), the 3 Pinecone connections are re-opened in the background, so the real searches find
-    them open. Works whatever Pinecone's idle timeout is. Fire-and-forget; skipped if Pinecone was used a moment ago."""
-    if os.getenv("PINECONE_PREWARM", "0") != "1" or time.monotonic() - _conn_touched < PREWARM_IF_IDLE:
-        return
-    try:
-        task = asyncio.get_running_loop().create_task(warm_pinecone())
-    except RuntimeError:
-        return
-    _prewarm_tasks.add(task)  # keep a reference so the task is not garbage-collected half way
-    task.add_done_callback(_prewarm_tasks.discard)
-
-
-
-
-async def keep_pinecone_warm() -> None:
-    """Background task started with the app (see main.py lifespan): warm up once now, then refresh every KEEPALIVE_SECONDS
-    for as long as the app is being used."""
-    if KEEPALIVE_SECONDS <= 0:
-        return
-    await warm_pinecone()
-    while True:
-        await asyncio.sleep(KEEPALIVE_SECONDS)
-        if time.monotonic() - _last_search < KEEPALIVE_ACTIVE_WINDOW:
-            await warm_pinecone()
-
-
-# Pinecone calls run one after another over ONE reused connection (default). Measured on a real run: three parallel calls
-# each opened a NEW connection, and on a distant network those stalled for 3-12 s, while one reused connection answers in
-# ~0.3 s. The calls still run in a worker thread, so the embeddings, keyword searches and other users are never blocked.
-# PINECONE_PARALLEL=3 lets them run side by side again (good when the backend runs close to Pinecone).
-_pinecone_slots = threading.Semaphore(max(1, int(os.getenv("PINECONE_PARALLEL", "1"))))
-
-
-def _query_pinecone(query: VectorStoreQuery):
-    with _pinecone_slots:
-        return vector_store.query(query)
 
 
 @dataclass
 class DenseQuery:
-    """What one dense search needs besides the question: the per-user filter and how many hits to ask for."""
-    filters: MetadataFilters
+    """What one dense search needs besides the question: whose chunks to search and how many hits to ask for."""
+    user_id: str
     top_k: int
 
 
+def _match_chunks(user_id: str, embedding: list[float], top_k: int) -> list[dict]:
+    """One round trip: the nearest chunks of this user's COMPLETED documents (user + status filters run inside Postgres)."""
+    return supabase.rpc("match_chunks", {"p_user_id": user_id, "p_embedding": embedding, "p_limit": top_k}).execute().data or []
+
+
 async def dense_search(retriever: DenseQuery, q: str, completed_doc_ids: set[str]) -> Ranked:
-    # 1) embed the question (async HTTP, Redis-cached). 2) query Pinecone in a WORKER THREAD: the Pinecone client is
-    # synchronous, and calling it on the event loop froze every other sub-query (and every other user) while it ran,
-    # which made the sub-queries run one after another instead of side by side.
-    global _last_search
-    _last_search = time.monotonic()
+    # 1) embed the question (async HTTP, Redis-cached). 2) ask Postgres in a WORKER THREAD: the supabase client is
+    # synchronous, and calling it on the event loop would freeze every other sub-query (and every other user) while it runs.
     embedding = await Settings.embed_model.aget_query_embedding(q)
-    result = await asyncio.to_thread(
-        _query_pinecone,
-        VectorStoreQuery(query_embedding=embedding, similarity_top_k=retriever.top_k, filters=retriever.filters))
-    global _conn_touched
-    _conn_touched = time.monotonic()
+    rows = await asyncio.to_thread(_match_chunks, retriever.user_id, embedding, retriever.top_k)
     out: Ranked = []
-    for node, score in zip(result.nodes or [], result.similarities or []):
-        doc_id = node.metadata.get("doc_id")
-        # Pinecone may contain vectors left behind by an interrupted upload or failed cleanup.
-        # Only documents whose database state is completed are eligible for retrieval.
+    for r in rows:
+        doc_id = r.get("doc_id")
+        # Belt and braces: Postgres already returns completed documents only, but retrieval stays fail-closed here too.
         if not doc_id or doc_id not in completed_doc_ids:
             continue
-        key = f"{doc_id}#{node.node_id}"
-        out.append((key, Chunk(node.get_content(), doc_id, node.metadata.get("file_name"), score or 0)))
+        out.append((r["id"], Chunk(r["content"], doc_id, r.get("file_name"), r.get("similarity") or 0)))
     return out
 
 
@@ -206,7 +129,7 @@ async def keyword_search(q: str, user_id: str, limit: int, completed_doc_ids: se
     if not tsq:
         return []
     try:
-        # search_chunks is a SQL function (see supabase/schema_v2_additions.sql). It filters by user_id.
+        # search_chunks is a SQL function (see supabase/schema.sql). It filters by user_id and document status.
         rows = await asyncio.to_thread(lambda: supabase.rpc(
             "search_chunks", {"p_user_id": user_id, "p_query": tsq, "p_limit": limit}).execute().data)
     except Exception as e:
@@ -263,9 +186,8 @@ async def retrieve(query: str, user_id: str, top_k: int = 5, history: list[dict]
     if not completed_doc_ids:
         return [], queries
 
-    # Per-user isolation: Pinecone only returns chunks tagged with this user's id
-    filters = MetadataFilters(filters=[MetadataFilter(key="user_id", value=user_id, operator=FilterOperator.EQ)])
-    retriever = DenseQuery(filters=filters, top_k=top_k)
+    # Per-user isolation: the SQL functions only look at chunks whose user_id (and whose document's user_id) is this user's.
+    retriever = DenseQuery(user_id=user_id, top_k=top_k)
 
     # For every sub-query run BOTH searches at the same time, then fuse all the lists together.
     jobs = []

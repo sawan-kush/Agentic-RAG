@@ -9,8 +9,7 @@ export const metadata = { title: "Privacy · Cognix" };
 
       <Section title="What is stored, and where">
         <ul>
-          <li><b>Supabase</b> (database and file storage): your account (email and a hashed password, or your Google sign-in), the original files you upload (in a private storage area), the text extracted from them, the text split into passages for keyword search, and your saved chats (questions, answers, sources).</li>
-          <li><b>Pinecone</b> (search index): for every passage, a list of numbers that represents its meaning, plus the passage text, your user id, the document id and the file name. All users share one index, and every search is restricted to your own user id.</li>
+          <li><b>Supabase</b> (one database and file storage, hosted in Mumbai, India): your account (email and a hashed password, or your Google sign-in), the original files you upload (in a private storage area), the text extracted from them, the text split into passages, for every passage a list of numbers that represents its meaning (used for search by meaning, together with your user id, the document id and the file name), and your saved chats (questions, answers, sources). Every search is restricted to your own user id.</li>
           <li><b>Your browser</b>: a login session so you stay signed in.</li>
         </ul>
       </Section>
@@ -25,7 +24,7 @@ export const metadata = { title: "Privacy · Cognix" };
 
       <Section title="Deleting your data">
         <ul>
-          <li><b>Delete a document</b> (bin icon in the knowledge base): removes the file, its extracted text, its keyword-search passages and its entries in the Pinecone index.</li>
+          <li><b>Delete a document</b> (bin icon in the knowledge base): removes the file, its extracted text, its passages and their search numbers.</li>
           <li><b>Delete a chat</b> (bin icon in the chat list): removes its questions and answers.</li>
           <li>Deleting your whole account isn’t available inside the app yet.</li>
         </ul>

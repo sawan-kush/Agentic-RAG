@@ -189,10 +189,7 @@ async def _run_pipeline(query: str, user_id: str, history: list[dict]):
     # Deny before the SQL tool is invoked, so no schema lookup or SQL query is executed.
     if tools and "database" in tools and not tool_settings.sql_user_allowed(user_id):
         yield trace("SQL access", "denied: this account is not authorized to use business SQL", time.perf_counter())
-        yield {"type": "token", "text": (
-            "Access denied. You don't have permission to access the business SQL database. "
-            "Please contact the account owner to request access."
-        )}
+        yield {"type": "token", "text": tool_settings.SQL_DENIED_MESSAGE}
         yield {"type": "_meta", "ttl": 0, "nocache": True}
         yield {"type": "done", "sources": []}
         return

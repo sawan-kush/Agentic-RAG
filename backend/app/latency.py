@@ -15,7 +15,7 @@ SWITCHES (all optional, set in backend/.env or the shell)
 THE SIX STAGES YOU ASKED FOR, and where they are measured in THIS codebase
   query processing     graph nodes prepare_input, route_query (router LLM call), rewrite_query (rewrite LLM call), widen_search
   embedding generation CachedEmbedding query embedding (Redis lookup, or the Gemini embedding API on a miss)
-  vector search        the Pinecone query, i.e. the dense search minus the embedding time inside it
+  vector search        the pgvector query (Postgres RPC), i.e. the dense search minus the embedding time inside it
   reranking            RRF fusion of the dense + keyword result lists. NOTE: this project has no cross-encoder reranker;
                        Reciprocal Rank Fusion (retriever.rrf) is its only re-ordering step, so that is what is timed here
   LLM generation       the answer-writing node (time-to-first-token and total), plus direct / tool answer writers
@@ -184,7 +184,7 @@ def end_request(tr: RequestTrace | None, status: str = "ok") -> None:
 STAGES = [  # key, label shown in the table
     ("query_processing", "1. Query processing"),
     ("embedding_generation", "2. Embedding generation"),
-    ("vector_search", "3. Vector search (Pinecone)"),
+    ("vector_search", "3. Vector search (pgvector)"),
     ("keyword_search", "   Keyword search (Supabase)"),
     ("reranking", "4. Reranking (RRF fusion)"),
     ("llm_generation", "5. LLM generation"),
@@ -202,7 +202,7 @@ HINTS = {
     "query_processing": "Routing / query-rewrite LLM calls dominate. They are cached in Redis for repeat prompts; a "
                         "slow first call usually means a slow or rate-limited LLM provider.",
     "embedding_generation": "Embedding the question is slow: the Gemini embedding API (not Redis) is being hit each time.",
-    "vector_search": "The Pinecone query itself is slow (network distance to the Pinecone region, or a large top_k).",
+    "vector_search": "The pgvector query itself is slow (network distance between the backend and the Supabase region, a very large library, or a large top_k).",
     "keyword_search": "The Supabase keyword search (search_chunks RPC) is slow: check its index and your Supabase region.",
     "verification": "The verifier LLM call is expensive. An ungrounded first answer also triggers a second, wider "
                     "retrieve + generate + verify round (see PIPELINE STEPS).",
@@ -296,7 +296,7 @@ def render(tr: RequestTrace) -> str:
 
 
 # ============================================================================ hooks: graph nodes
-# node name -> (stage, owns). owns=False: a container; its finer spans (embedding, pinecone ...) own the time instead.
+# node name -> (stage, owns). owns=False: a container; its finer spans (embedding, pgvector ...) own the time instead.
 NODE_STAGE = {
     "prepare_input": ("query_processing", True), "route_query": ("query_processing", True),
     "rewrite_query": ("query_processing", True), "widen_search": ("query_processing", True),
@@ -398,8 +398,8 @@ def _patch_retriever():
         finally:
             _reset(_embed_acc, tok)
             t1 = now()
-            # embedding happens first inside the call, the Pinecone query after it
-            record(tr, "vector_search", "pinecone_query", min(t0 + acc["ms"] / 1000, t1), t1,
+            # embedding happens first inside the call, the pgvector query after it
+            record(tr, "vector_search", "pgvector_query", min(t0 + acc["ms"] / 1000, t1), t1,
                    f'{len(out) if out is not None else "?"} hits  q="{_short(q, 40)}"')
 
     async def keyword_search(q, user_id, limit, completed_doc_ids):

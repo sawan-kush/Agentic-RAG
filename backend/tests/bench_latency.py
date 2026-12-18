@@ -4,7 +4,7 @@
   python tests/bench_latency.py --backend . --tools off                     # the new code, every tool off (the default)
   python tests/bench_latency.py --backend . --tools on                      # the new code, every tool switched on
 
-Model, database and Pinecone calls are replaced by fakes, so what is measured is OUR code. Two modes:
+Model and database calls are replaced by fakes, so what is measured is OUR code. Two modes:
   --sim 0     zero-latency fakes: the pure per-query overhead of the pipeline code (microseconds)
   --sim 1     fakes with realistic delays (router 300 ms, first token 250 ms, 15 ms per token): what the user feels
 Against your real stack:  python tests/bench_latency.py --live http://localhost:8000 --token <Supabase access token> --runs 5
@@ -24,13 +24,11 @@ def summary(label, xs):
 
 async def offline(args):
     os.environ.update(GEMINI_API_KEY="t", GROQ_API_KEY="t", SUPABASE_URL="http://localhost:54321", SUPABASE_SERVICE_ROLE_KEY="a.b.c",
-                      PINECONE_API_KEY="t", PINECONE_INDEX="t", REDIS_URL="")
+                      REDIS_URL="")
     if args.tools == "on":
         os.environ.update(ENABLE_SQL_TOOL="true", SQL_ALLOWED_TABLES="documents", ENABLE_PYTHON_TOOL="true", SANDBOX_URL="http://sandbox:8765",
                           ENABLE_WEB_SEARCH="true", ENABLE_WEB_SCRAPE="true")
     sys.path.insert(0, os.path.abspath(args.backend))
-    import pinecone
-    pinecone.Pinecone.Index = lambda self, *a, **k: type("FakeIndex", (), {})()
     import app.pipeline as pipeline, app.agents.router as router
     from app.config import Reply
     from app.agents.retriever import Chunk

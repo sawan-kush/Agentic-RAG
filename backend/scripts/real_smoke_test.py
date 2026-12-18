@@ -1,7 +1,7 @@
 """REAL integration smoke test for the LangGraph pipeline. This is the test that talks to your real services.
 
-Everything in tests/ is MOCKED (fake LLMs, fake Pinecone, fake Supabase). This script is not: it uses whatever your
-backend/.env points at (Gemini/Groq, Pinecone, Supabase, Redis, SearXNG, the sandbox) and spends real API quota.
+Everything in tests/ is MOCKED (fake LLMs, fake Supabase). This script is not: it uses whatever your
+backend/.env points at (Gemini/Groq, Supabase, Redis, SearXNG, the sandbox) and spends real API quota.
 Use a TEST user whose documents you don't mind sending to the LLM providers.
 
 Run from the backend folder (so .env is found):

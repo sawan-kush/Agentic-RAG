@@ -1,84 +1,14 @@
 """Tests for the latency fixes. Run:  python -m pytest tests/test_latency_fixes.py -v   (all mocked, no API keys)"""
-import asyncio, threading, time, types
+import asyncio, types
 
 from app import cache
 from app.agents import retriever as R, verifier as V
 from app.agents.retriever import Chunk
 from app.config import FallbackLLM
 
-_real_prewarm = R.prewarm_pinecone  # captured before the conftest fixture replaces it with a no-op
-
 
 def run(coro):
     return asyncio.run(coro)
-
-
-# ---------------------------------------------------------------- Pinecone queries really run side by side
-def _slow_store(active):
-    class SlowStore:  # a blocking, synchronous client: exactly what the real Pinecone client is
-        def query(self, q):
-            active["now"] += 1
-            active["max"] = max(active["max"], active["now"])
-            time.sleep(0.2)
-            active["now"] -= 1
-            node = types.SimpleNamespace(metadata={"doc_id": "d1", "file_name": "a.pdf"}, node_id="n1",
-                                         get_content=lambda: "text")
-            return types.SimpleNamespace(nodes=[node], similarities=[0.9])
-    return SlowStore()
-
-
-class _FakeEmbed:
-    async def aget_query_embedding(self, q):
-        await asyncio.sleep(0.05)
-        return [0.1, 0.2]
-
-
-def test_pinecone_calls_use_one_connection_at_a_time_but_never_block_the_event_loop(monkeypatch):
-    active = {"now": 0, "max": 0}
-    monkeypatch.setattr(R, "vector_store", _slow_store(active))
-    monkeypatch.setattr(R, "Settings", types.SimpleNamespace(embed_model=_FakeEmbed()))
-    monkeypatch.setattr(R, "_pinecone_slots", threading.Semaphore(1))
-    dq = R.DenseQuery(filters=None, top_k=5)
-
-    async def go():
-        ticks = []
-
-        async def heartbeat():  # would stall for 0.2 s at a time if a Pinecone call blocked the event loop
-            while True:
-                ticks.append(time.perf_counter())
-                await asyncio.sleep(0.02)
-
-        hb = asyncio.create_task(heartbeat())
-        res = await asyncio.gather(*(R.dense_search(dq, f"q{i}", {"d1"}) for i in range(3)))
-        hb.cancel()
-        return res, max(b - a for a, b in zip(ticks, ticks[1:]))
-
-    res, longest_gap = run(go())
-    assert active["max"] == 1                       # one Pinecone call at a time
-    assert longest_gap < 0.1                        # ...and the event loop kept running meanwhile
-    assert all(r and r[0][1].doc_id == "d1" for r in res)
-
-
-def test_pinecone_parallelism_can_be_raised(monkeypatch):
-    active = {"now": 0, "max": 0}
-    monkeypatch.setattr(R, "vector_store", _slow_store(active))
-    monkeypatch.setattr(R, "Settings", types.SimpleNamespace(embed_model=_FakeEmbed()))
-    monkeypatch.setattr(R, "_pinecone_slots", threading.Semaphore(3))  # what PINECONE_PARALLEL=3 does
-    dq = R.DenseQuery(filters=None, top_k=5)
-
-    async def go():
-        t = time.perf_counter()
-        await asyncio.gather(*(R.dense_search(dq, f"q{i}", {"d1"}) for i in range(3)))
-        return time.perf_counter() - t
-
-    assert run(go()) < 0.45 and active["max"] == 3
-
-
-def test_dense_search_drops_documents_that_are_not_completed(monkeypatch):
-    node = types.SimpleNamespace(metadata={"doc_id": "half-uploaded"}, node_id="n", get_content=lambda: "x")
-    monkeypatch.setattr(R, "vector_store", types.SimpleNamespace(query=lambda q: types.SimpleNamespace(nodes=[node], similarities=[1])))
-    monkeypatch.setattr(R, "Settings", types.SimpleNamespace(embed_model=types.SimpleNamespace(aget_query_embedding=lambda q: asyncio.sleep(0, [0.1]))))
-    assert run(R.dense_search(R.DenseQuery(None, 5), "q", {"d1"})) == []
 
 
 # ---------------------------------------------------------------- completed-document ids: one database read, then local
@@ -171,57 +101,3 @@ def test_retry_reuses_the_first_retrieval_and_rewrite_starts_with_the_router(mon
     assert any("Classify the user" in p for p in first_two) and any("Rewrite the newest question" in p for p in first_two)
     assert any(e["type"] == "trace" and "reused from the first search" in e["detail"] for e in events)
     assert events[-1]["type"] == "done"
-
-
-# ---------------------------------------------------------------- Pinecone keep-warm
-def test_warm_up_opens_three_connections_and_never_raises(monkeypatch):
-    calls = []
-    monkeypatch.setattr(R, "_ping_pinecone", lambda: calls.append(1))
-    run(R.warm_pinecone())
-    assert len(calls) == R.WARM_CONNECTIONS
-
-    def boom():
-        raise RuntimeError("pinecone down")
-    monkeypatch.setattr(R, "_ping_pinecone", boom)
-    run(R.warm_pinecone())  # must not raise
-
-
-def test_keepalive_only_pings_while_the_app_is_in_use(monkeypatch):
-    pings = []
-
-    async def fake_warm():
-        pings.append(1)
-
-    monkeypatch.setattr(R, "warm_pinecone", fake_warm)
-    monkeypatch.setattr(R, "KEEPALIVE_SECONDS", 0.02)
-
-    async def go(last_search):
-        monkeypatch.setattr(R, "_last_search", last_search)
-        pings.clear()
-        task = asyncio.create_task(R.keep_pinecone_warm())
-        await asyncio.sleep(0.15)
-        task.cancel()
-        return len(pings)
-
-    assert run(go(time.monotonic())) > 2          # in use: keeps pinging
-    assert run(go(time.monotonic() - 10_000)) == 1  # idle for a long time: only the start-up warm-up
-
-
-def test_prewarm_runs_in_the_background_and_only_when_pinecone_was_idle(monkeypatch):
-    calls = []
-
-    async def fake_warm():
-        calls.append(1)
-
-    monkeypatch.setattr(R, "warm_pinecone", fake_warm)
-    monkeypatch.setenv("PINECONE_PREWARM", "1")  # it is off by default
-
-    async def go(touched):
-        monkeypatch.setattr(R, "_conn_touched", touched)
-        calls.clear()
-        _real_prewarm()
-        await asyncio.sleep(0.05)
-        return len(calls)
-
-    assert run(go(time.monotonic() - 60)) == 1   # idle for a minute: warm up
-    assert run(go(time.monotonic())) == 0        # used a moment ago: nothing to do

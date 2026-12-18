@@ -6,6 +6,10 @@ Flow (runs ONLY when the router picked "database"):
   2. write    one LLM call turns the question into a SELECT (cached by prompt, so a repeated question costs nothing)
   3. check    sql_guard parses it and rebuilds it. Rejected? the model gets the reason and ONE more try
   4. run      the RPC `rag_run_select` executes it as a SELECT-only role, scoped to this user by row-level security
+
+Authorization (UUID allow-list, SQL_TOOL_ALLOWED_USER_IDS) is checked on the server in THREE places, so no code path can skip it:
+the graph before the tool is chosen (graph/builder.py), when the tool starts (gather_database), and immediately before every
+query is sent to the database (run_select). An unauthorized account never triggers a schema lookup, an LLM call or a query.
 """
 import asyncio, json, re, time
 from datetime import date
@@ -15,6 +19,10 @@ from app.config import supabase
 from app.tools import settings as S
 from app.tools.common import ToolResult, clip, step
 from app.tools.sql_guard import SQLRejected, validate_select
+
+class AccessDenied(PermissionError):
+    """The account is not on the SQL allow-list. Never retried, never repaired, never shown to the model."""
+
 
 MAX_REPAIRS = 1
 CONTEXT_CHARS = 8000
@@ -60,12 +68,14 @@ async def load_schema() -> list[dict]:
                     "table": row["table_name"],
                     "columns": [],
                     "rls": bool(row["rls_enabled"]),
+                    "comment": row.get("table_comment") or "",
                 },
             )
 
             table["columns"].append({
                 "name": row["column_name"],
                 "type": row["data_type"],
+                "comment": row.get("column_comment") or "",
             })
 
         schema = list(by_table.values())
@@ -96,12 +106,17 @@ async def load_schema() -> list[dict]:
 
 
 def schema_text(schema: list[dict]) -> str:
-    return "\n".join(
-        f"{table['table']}("
-        f"{', '.join(column['name'] + ' ' + column['type'] for column in table['columns'])}"
-        f")"
-        for table in schema
-    )
+    """One line per table (name and typed columns), followed by the descriptions written with COMMENT ON, if there are any."""
+    lines = []
+    for table in schema:
+        cols = ", ".join(f"{c['name']} {c['type']}" for c in table["columns"])
+        lines.append(f"{table['table']}({cols})")
+        if table.get("comment"):
+            lines.append(f"  note: {clip(table['comment'], 400)}")
+        for c in table["columns"]:
+            if c.get("comment"):
+                lines.append(f"  {c['name']}: {clip(c['comment'], 200)}")
+    return "\n".join(lines)
 
 
 def sql_prompt(
@@ -125,7 +140,11 @@ def sql_prompt(
         f"{schema_text(schema)}\n\n"
         "Rules:\n"
         "- A single read-only SELECT (or WITH ... SELECT). Never INSERT/UPDATE/DELETE/DDL.\n"
-        "- Rows are already limited to the current user's own data: do NOT filter by user_id.\n"
+        "- The database already decides which rows you may see: do not add filters for access control (no user_id filters).\n"
+        "- Relative dates: \'last month\' = the previous CALENDAR month (from date_trunc(\'month\', current_date) minus one month, up to but "
+        "not including the first day of this month), \'this month\' / \'this year\' = from the start of that period until today, "
+        "\'last 7 days\' = the 7 days up to today. Use the dates above, never the last 30 days for \'month\'.\n"
+        "- Use the table notes (\'note:\' lines) for what words mean, e.g. which table is the sales record. Money is in the currency they state.\n"
         "- Use plain standard functions (count, sum, avg, min, max, date_trunc, lower, coalesce, ...).\n"
         f"- Add a LIMIT of at most {S.SQL_MAX_ROWS} unless the query is a single aggregate row.\n"
         f"- Today is {date.today().isoformat()}.\n"
@@ -162,6 +181,10 @@ def rows_context(sql: str, rows: list[dict], truncated: bool) -> str:
 
 
 async def run_select(user_id: str, sql: str, limit: int) -> list[dict]:
+    # Last line of defence: the allow-list is checked again immediately before the database is touched, so even a future code
+    # path that forgets the earlier checks cannot run a query for an unauthorized account.
+    if not S.sql_user_allowed(user_id):
+        raise AccessDenied(S.SQL_DENIED_MESSAGE)
     rows = await asyncio.wait_for(
         _rpc(
             "rag_run_select",
@@ -189,10 +212,7 @@ async def gather_database(
     if not S.sql_user_allowed(user_id):
         return ToolResult(
             "database",
-            error=(
-                "Access denied: this account is not authorized "
-                "to use business SQL."
-            ),
+            error=S.SQL_DENIED_MESSAGE,
             traces=[
                 step("SQL access", "denied", started)
             ],
@@ -284,6 +304,13 @@ async def gather_database(
                 user_id,
                 ok.sql,
                 ok.limit + 1,
+            )
+
+        except AccessDenied:
+            return ToolResult(
+                "database",
+                error=S.SQL_DENIED_MESSAGE,
+                traces=[step("SQL access", "denied", started)],
             )
 
         except SQLRejected as e:

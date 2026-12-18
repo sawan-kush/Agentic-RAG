@@ -107,7 +107,7 @@ you would have to publish the sandbox port, and a published port does not work o
 * **Crawl**: breadth-first, **same host only**, `robots.txt` obeyed (also its crawl-delay), `CRAWL_DELAY_SECONDS` between requests, hard caps
   (`CRAWL_MAX_PAGES` ≤ 30, depth ≤ 3, `CRAWL_TIMEOUT_SECONDS`). In chat, "crawl …" reads up to `CHAT_CRAWL_PAGES` (5).
 * **Index into RAG** ("add this page to my knowledge base", or the Import box): the pages go through the **existing**
-  `ingest()` (chunk → embed → Pinecone + Postgres). A crawl becomes **one** document (so it uses one of the 20 document slots) in
+  `ingest()` (chunk → embed → Postgres/pgvector). A crawl becomes **one** document (so it uses one of the 20 document slots) in
   which every ~1200 characters carry a `[Source: <url>]` line, so any retrieved chunk still names its page. `documents.source_url`
   stores the address and prevents indexing the same URL twice (no repeated embeddings).
 * **Citations**: web answers cite `[1]`, `[2]`…; the chips under the answer are the same numbers and are real links
